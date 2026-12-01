@@ -7,9 +7,9 @@
 </head>
 <body>
   <div id="hud">
-    <div class="topbar"><span>CLASSIC FPS</span><span id="status">Conectando...</span><span id="players">JOGADORES: 1</span></div>
+    <div class="topbar"><span>CLASSIC FPS</span><span id="status">Conectando...</span><span id="money">$800</span><span id="players">JOGADORES: 1</span></div>
     <div class="crosshair"><i></i><b></b></div>
-    <div class="bottom-left"><div id="health">100 HP</div><div id="ammo">30 / 90</div></div>
+    <div class="bottom-left"><div id="health">100 HP</div><div id="weapon-name">PISTOLA</div><div id="ammo">12 / 48</div></div>
     <div id="feed"></div>
   </div>
   <section id="overlay">
@@ -21,6 +21,20 @@
       <button id="play">ENTRAR NA PARTIDA</button>
       <small>WASD mover · Mouse mirar · Clique atirar · ESC liberar mouse</small>
       <small class="muted">O servidor precisa estar rodando para outros jogadores entrarem.</small>
+    </div>
+  </section>
+  <section id="shop" class="shop-hidden">
+    <div class="shop-panel">
+      <div class="shop-header"><div><span class="eyebrow">ARSENAL</span><h2>LOJA DE ARMAS</h2></div><div class="shop-balance" id="shop-balance">$800</div></div>
+      <p class="shop-help">Compre armas com seu dinheiro. Pressione B ou ESC para fechar.</p>
+      <div class="weapon-grid">
+        <article class="weapon-card"><div class="weapon-art pistol-art">PISTOL</div><h3>Pistola</h3><p>12 / 48 · Dano 34</p><strong>GRÁTIS</strong><button data-buy="pistol">EQUIPAR</button></article>
+        <article class="weapon-card"><div class="weapon-art deagle-art">DEAGLE</div><h3>Desert Eagle</h3><p>7 / 35 · Dano 60</p><strong>$700</strong><button data-buy="deagle">COMPRAR</button></article>
+        <article class="weapon-card"><div class="weapon-art ak-art">AK-47</div><h3>AK-47</h3><p>30 / 90 · Dano 34</p><strong>$2.700</strong><button data-buy="ak47">COMPRAR</button></article>
+        <article class="weapon-card"><div class="weapon-art m4-art">M4A1</div><h3>M4A1</h3><p>30 / 90 · Dano 28</p><strong>$3.100</strong><button data-buy="m4a1">COMPRAR</button></article>
+      </div>
+      <div id="shop-message" role="status"></div>
+      <div class="shop-footer">B fechar loja · 1–4 selecionar arma · R recarregar</div>
     </div>
   </section>
   <script type="module" src="/src/main.js"></script>
