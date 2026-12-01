@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Classic FPS — Browser</title>
+</head>
+<body>
+  <div id="hud">
+    <div class="topbar"><span>CLASSIC FPS</span><span id="status">Conectando...</span><span id="players">JOGADORES: 1</span></div>
+    <div class="crosshair"><i></i><b></b></div>
+    <div class="bottom-left"><div id="health">100 HP</div><div id="ammo">30 / 90</div></div>
+    <div id="feed"></div>
+  </div>
+  <section id="overlay">
+    <div class="panel">
+      <div class="eyebrow">MULTIPLAYER • PROTÓTIPO</div>
+      <h1>CLASSIC <em>FPS</em></h1>
+      <p>Entre na arena e teste o primeiro protótipo multiplayer.</p>
+      <label>Seu apelido<input id="nickname" maxlength="16" value="Player" /></label>
+      <button id="play">ENTRAR NA PARTIDA</button>
+      <small>WASD mover · Mouse mirar · Clique atirar · ESC liberar mouse</small>
+      <small class="muted">O servidor precisa estar rodando para outros jogadores entrarem.</small>
+    </div>
+  </section>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
