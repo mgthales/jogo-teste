@@ -41,8 +41,10 @@ wss.on('connection',ws=>{
       const target=players.get(String(msg.target||''));
       if(target && target.id!==id){
         target.health-=34;
+        const killed=target.health<=0;
         send(target.ws,{type:'hit',target:target.id,health:target.health});
-        if(target.health<=0){
+        send(shooter.ws,{type:'hitConfirm',target:target.id,killed});
+        if(killed){
           target.health=100;target.x=Math.random()*12-6;target.z=Math.random()*12-6;
           broadcast({type:'feed',text:`${shooter.name} eliminou ${target.name}.`});
         }
