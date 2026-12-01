@@ -42,7 +42,9 @@ camera.add(weapon); scene.add(camera);
 const remotePlayers = new Map();
 const playerGeo = new THREE.BoxGeometry(.7,1.6,.7);
 const playerMat = new THREE.MeshLambertMaterial({color:0x397aa0});
-let socket, myId=null, joined=false, health=100, ammo=30, reserve=90;
+let socket, myId=null, joined=false, health=100, ammo=12, reserve=48;
+let money=800,currentWeapon='pistol',ownedWeapons=['pistol'],shopOpen=false;
+const weaponInfo={pistol:{name:'PISTOLA',fireDelay:250},deagle:{name:'DESERT EAGLE',fireDelay:450},ak47:{name:'AK-47',fireDelay:105},m4a1:{name:'M4A1',fireDelay:85}};
 let yaw=0, pitch=0, velocityY=0, onGround=true;
 const keys={};
 const clock=new THREE.Clock();
@@ -73,6 +75,8 @@ function connect() {
       document.querySelector('#players').textContent=`JOGADORES: ${msg.players.length+1}`;
     }
     if(msg.type==='hit' && msg.target===myId){health=Math.max(0,health-20);document.querySelector('#health').textContent=`${health} HP`;}
+    if(msg.type==='economy'){money=msg.money;currentWeapon=msg.currentWeapon;ammo=msg.ammo;reserve=msg.reserve;ownedWeapons=msg.ownedWeapons||[];updateEconomyHud();updateShop();}
+    if(msg.type==='purchase')showShopMessage(msg.message,msg.ok);
     if(msg.type==='hitConfirm')showHitmarker(!!msg.killed);
     if(msg.type==='shot' && msg.shooter!==myId){ /* visual feedback hook */ }
     if(msg.type==='feed'){const f=document.querySelector('#feed');f.textContent=msg.text;setTimeout(()=>{if(f.textContent===msg.text)f.textContent='';},2500);}
@@ -88,6 +92,111 @@ function showHitmarker(killed){
   if(killed)crosshair.classList.add('kill');
   hitmarkerTimeout=setTimeout(()=>crosshair.classList.remove('hit','kill'),killed?320:180);
 }
+function updateEconomyHud(){document.querySelector('#money').textContent='
+
+document.querySelector('#play').addEventListener('click',()=>{
+  if(joined)return; joined=true; document.querySelector('#overlay').style.display='none'; connect();
+  renderer.domElement.requestPointerLock?.();
+});
+document.addEventListener('pointerlockchange',()=>{});
+document.addEventListener('mousemove',e=>{
+  if(document.pointerLockElement!==renderer.domElement)return;
+  yaw-=e.movementX*.0022; pitch-=e.movementY*.0022;
+  pitch=Math.max(-1.35,Math.min(1.35,pitch));
+  camera.rotation.order='YXZ'; camera.rotation.set(pitch,yaw,0);
+});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'&&onGround){velocityY=5.5;onGround=false;}});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('mousedown',e=>{
+  if(e.button!==0 || !joined || document.pointerLockElement!==renderer.domElement)return;
+  const now=performance.now();if(now-lastShot<160)return;lastShot=now;
+  if(ammo<=0){if(reserve>0){ammo=30;reserve-=30;document.querySelector('#ammo').textContent=`${ammo} / ${reserve}`;}return;}
+  ammo--;document.querySelector('#ammo').textContent=`${ammo} / ${reserve}`;
+  raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+  const targets=[...remotePlayers.values()];
+  const hits=raycaster.intersectObjects(targets,true);
+  let targetId=null;
+  if(hits.length){const group=hits[0].object.parent;for(const [id,obj] of remotePlayers)if(obj===group){targetId=id;break;}}
+  send({type:'shoot',target:targetId});
+});
+document.addEventListener('keydown',e=>{if(e.code==='KeyR'&&ammo<30&&reserve>0){const take=Math.min(30-ammo,reserve);ammo+=take;reserve-=take;document.querySelector('#ammo').textContent=`${ammo} / ${reserve}`;}});
+document.addEventListener('pointerlockerror',()=>{});
+
+function update(dt){
+  if(joined){
+    const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+    const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+    const move=new THREE.Vector3();
+    if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);
+    if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
+    if(move.lengthSq())move.normalize().multiplyScalar(6*dt);
+    camera.position.add(move);
+    velocityY-=14*dt;camera.position.y+=velocityY*dt;
+    if(camera.position.y<1.7){camera.position.y=1.7;velocityY=0;onGround=true;}
+    camera.position.x=THREE.MathUtils.clamp(camera.position.x,-21,21);
+    camera.position.z=THREE.MathUtils.clamp(camera.position.z,-21,21);
+    weapon.position.y=Math.sin(clock.elapsedTime*10)*(move.lengthSq()?0.012:0);
+    send({type:'move',x:camera.position.x,z:camera.position.z,yaw});
+  }
+}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);renderer.render(scene,camera);}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
++money.toLocaleString('pt-BR');document.querySelector('#shop-balance').textContent='
+
+document.querySelector('#play').addEventListener('click',()=>{
+  if(joined)return; joined=true; document.querySelector('#overlay').style.display='none'; connect();
+  renderer.domElement.requestPointerLock?.();
+});
+document.addEventListener('pointerlockchange',()=>{});
+document.addEventListener('mousemove',e=>{
+  if(document.pointerLockElement!==renderer.domElement)return;
+  yaw-=e.movementX*.0022; pitch-=e.movementY*.0022;
+  pitch=Math.max(-1.35,Math.min(1.35,pitch));
+  camera.rotation.order='YXZ'; camera.rotation.set(pitch,yaw,0);
+});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'&&onGround){velocityY=5.5;onGround=false;}});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('mousedown',e=>{
+  if(e.button!==0 || !joined || document.pointerLockElement!==renderer.domElement)return;
+  const now=performance.now();if(now-lastShot<160)return;lastShot=now;
+  if(ammo<=0){if(reserve>0){ammo=30;reserve-=30;document.querySelector('#ammo').textContent=`${ammo} / ${reserve}`;}return;}
+  ammo--;document.querySelector('#ammo').textContent=`${ammo} / ${reserve}`;
+  raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+  const targets=[...remotePlayers.values()];
+  const hits=raycaster.intersectObjects(targets,true);
+  let targetId=null;
+  if(hits.length){const group=hits[0].object.parent;for(const [id,obj] of remotePlayers)if(obj===group){targetId=id;break;}}
+  send({type:'shoot',target:targetId});
+});
+document.addEventListener('keydown',e=>{if(e.code==='KeyR'&&ammo<30&&reserve>0){const take=Math.min(30-ammo,reserve);ammo+=take;reserve-=take;document.querySelector('#ammo').textContent=`${ammo} / ${reserve}`;}});
+document.addEventListener('pointerlockerror',()=>{});
+
+function update(dt){
+  if(joined){
+    const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+    const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+    const move=new THREE.Vector3();
+    if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);
+    if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
+    if(move.lengthSq())move.normalize().multiplyScalar(6*dt);
+    camera.position.add(move);
+    velocityY-=14*dt;camera.position.y+=velocityY*dt;
+    if(camera.position.y<1.7){camera.position.y=1.7;velocityY=0;onGround=true;}
+    camera.position.x=THREE.MathUtils.clamp(camera.position.x,-21,21);
+    camera.position.z=THREE.MathUtils.clamp(camera.position.z,-21,21);
+    weapon.position.y=Math.sin(clock.elapsedTime*10)*(move.lengthSq()?0.012:0);
+    send({type:'move',x:camera.position.x,z:camera.position.z,yaw});
+  }
+}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);renderer.render(scene,camera);}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
++money.toLocaleString('pt-BR');document.querySelector('#ammo').textContent=`${ammo} / ${reserve}`;document.querySelector('#weapon-name').textContent=weaponInfo[currentWeapon]?.name||currentWeapon.toUpperCase();}
+function updateShop(){document.querySelectorAll('[data-buy]').forEach(button=>{const key=button.dataset.buy,owned=ownedWeapons.includes(key),active=currentWeapon===key;button.textContent=active?'EQUIPADA':owned?'EQUIPAR':key==='pistol'?'EQUIPAR':'COMPRAR';button.disabled=active||(!owned&&money<({deagle:700,ak47:2700,m4a1:3100}[key]||0));});}
+function showShopMessage(message,ok){const el=document.querySelector('#shop-message');el.textContent=message;el.style.color=ok?'#9bd18b':'#f08b7d';}
+function openShop(){if(!joined||shopOpen)return;shopOpen=true;document.querySelector('#shop').classList.remove('shop-hidden');updateShop();document.exitPointerLock?.();}
+function closeShop(){if(!shopOpen)return;shopOpen=false;document.querySelector('#shop').classList.add('shop-hidden');renderer.domElement.requestPointerLock?.();}
 function send(data){if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(data));}
 
 document.querySelector('#play').addEventListener('click',()=>{
