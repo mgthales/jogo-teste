@@ -99,19 +99,28 @@ document.querySelector('#play').addEventListener('click',()=>{
   renderer.domElement.requestPointerLock?.();
 });
 document.addEventListener('pointerlockchange',()=>{});
+document.querySelectorAll('[data-buy]').forEach(button=>button.addEventListener('click',()=>{const key=button.dataset.buy;if(ownedWeapons.includes(key))send({type:'switchWeapon',weapon:key});else send({type:'buy',weapon:key});}));
+document.querySelector('#shop').addEventListener('click',e=>{if(e.target.id==='shop')closeShop();});
 document.addEventListener('mousemove',e=>{
   if(document.pointerLockElement!==renderer.domElement)return;
   yaw-=e.movementX*.0022; pitch-=e.movementY*.0022;
   pitch=Math.max(-1.35,Math.min(1.35,pitch));
   camera.rotation.order='YXZ'; camera.rotation.set(pitch,yaw,0);
 });
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'&&onGround){velocityY=5.5;onGround=false;}});
+document.addEventListener('keydown',e=>{
+  if(e.code==='KeyB'&&!e.repeat){if(shopOpen)closeShop();else openShop();return;}
+  if(shopOpen){if(e.code==='Escape')closeShop();return;}
+  keys[e.code]=true;
+  if(e.code==='Space'&&onGround){velocityY=5.5;onGround=false;}
+  const slots={Digit1:'pistol',Digit2:'deagle',Digit3:'ak47',Digit4:'m4a1'};
+  if(slots[e.code]&&ownedWeapons.includes(slots[e.code]))send({type:'switchWeapon',weapon:slots[e.code]});
+  if(e.code==='KeyR')send({type:'reload'});
+});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousedown',e=>{
   if(e.button!==0 || !joined || document.pointerLockElement!==renderer.domElement)return;
-  const now=performance.now();if(now-lastShot<160)return;lastShot=now;
-  if(ammo<=0){if(reserve>0){ammo=30;reserve-=30;document.querySelector('#ammo').textContent=`${ammo} / ${reserve}`;}return;}
-  ammo--;document.querySelector('#ammo').textContent=`${ammo} / ${reserve}`;
+  const now=performance.now(),delay=weaponInfo[currentWeapon]?.fireDelay||250;if(now-lastShot<delay)return;lastShot=now;
+  if(ammo<=0)return;
   raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
   const targets=[...remotePlayers.values()];
   const hits=raycaster.intersectObjects(targets,true);
