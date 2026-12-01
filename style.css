@@ -9,3 +9,23 @@ canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;z-index:2}.
 .crosshair.hit:before,.crosshair.hit:after{transform:rotate(45deg) scale(.9)}
 .crosshair.kill:before,.crosshair.kill:after{background:#ff4545;box-shadow:0 0 6px #7a0000}
 .crosshair.hit{transform:translate(-50%,-50%) scale(1.18)}
+
+/* Loja de armas e economia */
+#money{color:#e7bd65;font-weight:bold;font-size:14px;letter-spacing:1px}
+#weapon-name{border-color:#d6a33f!important;font-size:14px!important}
+#shop{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:rgba(3,6,8,.86);padding:20px}
+#shop.shop-hidden{display:none}
+.shop-panel{width:min(900px,100%);max-height:calc(100vh - 40px);overflow:auto;padding:28px;background:linear-gradient(145deg,#182127,#0b1014);border:1px solid #65717a;box-shadow:0 24px 90px #000c}
+.shop-header{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.shop-header h2{margin:6px 0 0;font-size:30px;letter-spacing:2px}
+.shop-balance{font-size:24px;font-weight:bold;color:#e7bd65}
+.shop-help{color:#aeb8be;font-size:13px;margin:12px 0 20px}
+.weapon-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.weapon-card{background:#0d1419;border:1px solid #3c4951;padding:14px;min-width:0}
+.weapon-art{height:100px;display:grid;place-items:center;background:linear-gradient(135deg,#293943,#11191e);color:#d7b36a;font-weight:900;letter-spacing:2px;font-size:18px;text-shadow:0 2px 8px #000}
+.deagle-art{color:#c6cbd0}.ak-art{color:#b6a07c}.m4-art{color:#91b1bd}
+.weapon-card h3{margin:14px 0 6px;font-size:16px}.weapon-card p{margin:0 0 12px;color:#9ba7ad;font-size:12px}.weapon-card strong{display:block;color:#e7bd65;margin-bottom:10px}
+.weapon-card button{width:100%;border:0;padding:11px 6px;background:#c89436;color:#17130c;font-weight:bold;cursor:pointer}.weapon-card button:hover{background:#e2b653}.weapon-card button:disabled{background:#48535a;color:#d1d7da;cursor:default}
+#shop-message{min-height:22px;margin-top:14px;color:#e7bd65;font-size:13px}
+.shop-footer{border-top:1px solid #39464e;padding-top:12px;color:#89969d;font-size:11px}
+@media(max-width:650px){.shop-panel{padding:18px}.weapon-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.shop-header h2{font-size:23px}.shop-balance{font-size:19px}}
