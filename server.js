@@ -11,10 +11,17 @@ const server=createServer(app);
 const wss=new WebSocketServer({server});
 const players=new Map();
 const PORT=Number(process.env.PORT||3001);
+const WEAPONS={
+  pistol:{price:0,damage:34,magazine:12,reserve:48,fireDelay:250},
+  deagle:{price:700,damage:60,magazine:7,reserve:35,fireDelay:450},
+  ak47:{price:2700,damage:34,magazine:30,reserve:90,fireDelay:105},
+  m4a1:{price:3100,damage:28,magazine:30,reserve:90,fireDelay:85}
+};
 
 app.use(express.static(path.join(__dirname,'dist')));
 app.get('/health',(req,res)=>res.json({ok:true,players:players.size}));
 const send=(ws,data)=>{if(ws.readyState===1)ws.send(JSON.stringify(data));};
+function sendEconomy(p){send(p.ws,{type:'economy',money:p.money,currentWeapon:p.currentWeapon,ammo:p.ammo,reserve:p.reserve,ownedWeapons:[...p.ownedWeapons]});}
 function broadcast(data,except=null){for(const p of players.values())if(p.ws!==except)send(p.ws,data);}
 
 wss.on('connection',ws=>{
@@ -24,9 +31,10 @@ wss.on('connection',ws=>{
     if(msg.type==='join'){
       const name=String(msg.name||'Player').slice(0,16).replace(/[<>]/g,'');
       const existing=[...players.values()].map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,yaw:p.yaw}));
-      const player={id,name,x:Math.random()*12-6,z:Math.random()*12-6,yaw:0,health:100,ws};
+      const player={id,name,x:Math.random()*12-6,z:Math.random()*12-6,yaw:0,health:100,ws,money:800,currentWeapon:'pistol',ownedWeapons:new Set(['pistol']),ammo:12,reserve:48,lastShot:0};
       players.set(id,player);
       send(ws,{type:'init',id,players:existing});
+      sendEconomy(player);
       broadcast({type:'feed',text:`${name} entrou na partida.`},ws);
     }
     if(msg.type==='move'){
@@ -36,18 +44,34 @@ wss.on('connection',ws=>{
       p.z=Math.max(-21,Math.min(21,Number(msg.z)||0));
       p.yaw=Number(msg.yaw)||0;
     }
+    if(msg.type==='buy'){
+      const p=players.get(id);if(!p)return;
+      const key=String(msg.weapon||''),weapon=WEAPONS[key];
+      if(!weapon){send(p.ws,{type:'purchase',ok:false,message:'Arma inválida.'});return;}
+      if(p.ownedWeapons.has(key)){send(p.ws,{type:'purchase',ok:false,message:'Você já possui essa arma.'});return;}
+      if(p.money<weapon.price){send(p.ws,{type:'purchase',ok:false,message:'Dinheiro insuficiente.'});return;}
+      p.money-=weapon.price;p.ownedWeapons.add(key);p.currentWeapon=key;p.ammo=weapon.magazine;p.reserve=weapon.reserve;
+      sendEconomy(p);send(p.ws,{type:'purchase',ok:true,message:'Arma comprada!'});
+    }
+    if(msg.type==='switchWeapon'){
+      const p=players.get(id);if(!p)return;const key=String(msg.weapon||'');
+      if(p.ownedWeapons.has(key)&&WEAPONS[key]){p.currentWeapon=key;p.ammo=WEAPONS[key].magazine;p.reserve=WEAPONS[key].reserve;sendEconomy(p);}
+    }
+    if(msg.type==='reload'){
+      const p=players.get(id);if(!p)return;const weapon=WEAPONS[p.currentWeapon];
+      if(!weapon||p.ammo>=weapon.magazine||p.reserve<=0)return;
+      const amount=Math.min(weapon.magazine-p.ammo,p.reserve);p.ammo+=amount;p.reserve-=amount;sendEconomy(p);
+    }
     if(msg.type==='shoot'){
-      const shooter=players.get(id);if(!shooter)return;
+      const shooter=players.get(id);if(!shooter)return;const weapon=WEAPONS[shooter.currentWeapon];if(!weapon)return;
+      const now=Date.now();if(now-shooter.lastShot<weapon.fireDelay||shooter.ammo<=0)return;
+      shooter.lastShot=now;shooter.ammo--;sendEconomy(shooter);
       const target=players.get(String(msg.target||''));
-      if(target && target.id!==id){
-        target.health-=34;
-        const killed=target.health<=0;
+      if(target&&target.id!==id){
+        target.health-=weapon.damage;const killed=target.health<=0;
         send(target.ws,{type:'hit',target:target.id,health:target.health});
         send(shooter.ws,{type:'hitConfirm',target:target.id,killed});
-        if(killed){
-          target.health=100;target.x=Math.random()*12-6;target.z=Math.random()*12-6;
-          broadcast({type:'feed',text:`${shooter.name} eliminou ${target.name}.`});
-        }
+        if(killed){shooter.money+=300;sendEconomy(shooter);target.health=100;target.x=Math.random()*12-6;target.z=Math.random()*12-6;broadcast({type:'feed',text:shooter.name+' eliminou '+target.name+' (+$300).'});}
       }
       broadcast({type:'shot',shooter:id},ws);
     }
