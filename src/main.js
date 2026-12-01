@@ -92,6 +92,17 @@ function showHitmarker(killed){
   if(killed)crosshair.classList.add('kill');
   hitmarkerTimeout=setTimeout(()=>crosshair.classList.remove('hit','kill'),killed?320:180);
 }
+function equipVisualWeapon(type){
+  while(weapon.children.length){const child=weapon.children[0];weapon.remove(child);}
+  const rifle=type==='ak47'||type==='m4a1';
+  const color=type==='deagle'?0x777b80:type==='ak47'?0x6b4a2d:type==='m4a1'?0x343d43:0x252a2d;
+  const body=new THREE.Mesh(new THREE.BoxGeometry(rifle?0.22:0.18,rifle?0.18:0.16,rifle?0.82:0.65),mat(color));
+  body.position.set(0.34,-0.28,rifle?-0.62:-0.55);weapon.add(body);
+  const barrel=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,rifle?0.62:0.45,6),mat(0x111416));
+  barrel.rotation.x=Math.PI/2;barrel.position.set(0.34,-0.25,rifle?-1.12:-0.98);weapon.add(barrel);
+  const grip=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.25,0.14),mat(0x493a2b));grip.position.set(0.34,-0.45,-0.42);weapon.add(grip);
+  if(rifle){const stock=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.16,0.28),mat(color));stock.position.set(0.34,-0.27,-0.15);weapon.add(stock);}
+}
 function updateEconomyHud(){document.querySelector('#money').textContent='
 
 document.querySelector('#play').addEventListener('click',()=>{
@@ -201,7 +212,7 @@ function update(dt){
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);renderer.render(scene,camera);}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-+money.toLocaleString('pt-BR');document.querySelector('#ammo').textContent=`${ammo} / ${reserve}`;document.querySelector('#weapon-name').textContent=weaponInfo[currentWeapon]?.name||currentWeapon.toUpperCase();}
++money.toLocaleString('pt-BR');document.querySelector('#ammo').textContent=`${ammo} / ${reserve}`;document.querySelector('#weapon-name').textContent=weaponInfo[currentWeapon]?.name||currentWeapon.toUpperCase();equipVisualWeapon(currentWeapon);}
 function updateShop(){document.querySelectorAll('[data-buy]').forEach(button=>{const key=button.dataset.buy,owned=ownedWeapons.includes(key),active=currentWeapon===key;button.textContent=active?'EQUIPADA':owned?'EQUIPAR':key==='pistol'?'EQUIPAR':'COMPRAR';button.disabled=active||(!owned&&money<({deagle:700,ak47:2700,m4a1:3100}[key]||0));});}
 function showShopMessage(message,ok){const el=document.querySelector('#shop-message');el.textContent=message;el.style.color=ok?'#9bd18b':'#f08b7d';}
 function openShop(){if(!joined||shopOpen)return;shopOpen=true;document.querySelector('#shop').classList.remove('shop-hidden');updateShop();document.exitPointerLock?.();}
