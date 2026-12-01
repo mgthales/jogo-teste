@@ -65,14 +65,99 @@ let lastShot = 0;
 let hitmarkerTimeout = null;
 
 const weaponInfo = {
-  pistol: { name: 'PISTOLA', fireDelay: 250 },
-  deagle: { name: 'DESERT EAGLE', fireDelay: 450 },
-  ak47: { name: 'AK-47', fireDelay: 105 },
-  m4a1: { name: 'M4A1', fireDelay: 85 }
+  pistol: { name: 'PISTOLA', fireDelay: 250, magazine: 12 },
+  deagle: { name: 'DESERT EAGLE', fireDelay: 450, magazine: 7 },
+  ak47: { name: 'AK-47', fireDelay: 105, magazine: 30 },
+  m4a1: { name: 'M4A1', fireDelay: 85, magazine: 30 }
 };
 const weaponPrices = { pistol: 0, deagle: 700, ak47: 2700, m4a1: 3100 };
 const keys = {};
 const clock = new THREE.Clock();
+
+// Efeitos sonoros sintetizados no navegador: não precisam de arquivos externos.
+let audioContext = null;
+let noiseBuffer = null;
+
+function initAudio() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return false;
+  if (!audioContext) {
+    audioContext = new AudioContextClass();
+    noiseBuffer = audioContext.createBuffer(1, audioContext.sampleRate, audioContext.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  if (audioContext.state === 'suspended') audioContext.resume();
+  return true;
+}
+
+function playGunshot(type) {
+  if (!initAudio()) return;
+  const profiles = {
+    pistol: { low: 125, high: 760, duration: .13, volume: .24 },
+    deagle: { low: 72, high: 430, duration: .24, volume: .34 },
+    ak47: { low: 105, high: 920, duration: .11, volume: .22 },
+    m4a1: { low: 145, high: 1150, duration: .085, volume: .19 }
+  };
+  const sound = profiles[type] || profiles.pistol;
+  const now = audioContext.currentTime;
+
+  const noise = audioContext.createBufferSource();
+  noise.buffer = noiseBuffer;
+  const filter = audioContext.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(sound.high, now);
+  filter.frequency.exponentialRampToValueAtTime(100, now + sound.duration);
+  const noiseGain = audioContext.createGain();
+  noiseGain.gain.setValueAtTime(sound.volume, now);
+  noiseGain.gain.exponentialRampToValueAtTime(.001, now + sound.duration);
+  noise.connect(filter).connect(noiseGain).connect(audioContext.destination);
+  noise.start(now);
+  noise.stop(now + sound.duration);
+
+  const punch = audioContext.createOscillator();
+  const punchGain = audioContext.createGain();
+  punch.type = 'sawtooth';
+  punch.frequency.setValueAtTime(sound.low, now);
+  punch.frequency.exponentialRampToValueAtTime(38, now + sound.duration * .8);
+  punchGain.gain.setValueAtTime(sound.volume * .75, now);
+  punchGain.gain.exponentialRampToValueAtTime(.001, now + sound.duration * .8);
+  punch.connect(punchGain).connect(audioContext.destination);
+  punch.start(now);
+  punch.stop(now + sound.duration);
+}
+
+function playReloadSound() {
+  if (!initAudio()) return;
+  const now = audioContext.currentTime;
+  [[0, 920], [.16, 560], [.42, 1180]].forEach(([offset, frequency]) => {
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = 'square';
+    oscillator.frequency.setValueAtTime(frequency, now + offset);
+    oscillator.frequency.exponentialRampToValueAtTime(frequency * .55, now + offset + .055);
+    gain.gain.setValueAtTime(.0001, now + offset);
+    gain.gain.exponentialRampToValueAtTime(.10, now + offset + .008);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + offset + .07);
+    oscillator.connect(gain).connect(audioContext.destination);
+    oscillator.start(now + offset);
+    oscillator.stop(now + offset + .075);
+  });
+}
+
+function playEmptySound() {
+  if (!initAudio()) return;
+  const now = audioContext.currentTime;
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  oscillator.type = 'square';
+  oscillator.frequency.setValueAtTime(180, now);
+  gain.gain.setValueAtTime(.08, now);
+  gain.gain.exponentialRampToValueAtTime(.001, now + .045);
+  oscillator.connect(gain).connect(audioContext.destination);
+  oscillator.start(now);
+  oscillator.stop(now + .05);
+}
 const raycaster = new THREE.Raycaster();
 
 function send(data) {
@@ -237,6 +322,7 @@ function connect() {
 document.querySelector('#play').addEventListener('click', () => {
   if (joined) return;
   joined = true;
+  initAudio(); // O primeiro clique libera o áudio nos navegadores.
   document.querySelector('#overlay').style.display = 'none';
   connect();
   renderer.domElement.requestPointerLock?.();
@@ -281,7 +367,11 @@ document.addEventListener('keydown', (event) => {
   if (slots[event.code] && ownedWeapons.includes(slots[event.code])) {
     send({ type: 'switchWeapon', weapon: slots[event.code] });
   }
-  if (event.code === 'KeyR') send({ type: 'reload' });
+  if (event.code === 'KeyR') {
+    const capacity = weaponInfo[currentWeapon]?.magazine || 0;
+    if (ammo < capacity && reserve > 0) playReloadSound();
+    send({ type: 'reload' });
+  }
 });
 document.addEventListener('keyup', (event) => {
   keys[event.code] = false;
@@ -291,8 +381,13 @@ document.addEventListener('mousedown', (event) => {
   if (event.button !== 0 || !joined || shopOpen || document.pointerLockElement !== renderer.domElement) return;
   const now = performance.now();
   const delay = weaponInfo[currentWeapon]?.fireDelay || 250;
-  if (now - lastShot < delay || ammo <= 0) return;
+  if (now - lastShot < delay) return;
+  if (ammo <= 0) {
+    playEmptySound();
+    return;
+  }
   lastShot = now;
+  playGunshot(currentWeapon);
 
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
   const hits = raycaster.intersectObjects([...remotePlayers.values()], true);
