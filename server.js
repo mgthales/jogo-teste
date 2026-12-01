@@ -21,7 +21,7 @@ const WEAPONS={
 app.use(express.static(path.join(__dirname,'dist')));
 app.get('/health',(req,res)=>res.json({ok:true,players:players.size}));
 const send=(ws,data)=>{if(ws.readyState===1)ws.send(JSON.stringify(data));};
-function sendEconomy(p){send(p.ws,{type:'economy',money:p.money,currentWeapon:p.currentWeapon,ammo:p.ammo,reserve:p.reserve,ownedWeapons:[...p.ownedWeapons]});}
+function sendEconomy(p){send(p.ws,{type:'economy',money:p.money,currentWeapon:p.currentWeapon,ammo:p.weaponAmmo[p.currentWeapon].ammo,reserve:p.weaponAmmo[p.currentWeapon].reserve,ownedWeapons:[...p.ownedWeapons]});}
 function broadcast(data,except=null){for(const p of players.values())if(p.ws!==except)send(p.ws,data);}
 
 wss.on('connection',ws=>{
@@ -31,7 +31,7 @@ wss.on('connection',ws=>{
     if(msg.type==='join'){
       const name=String(msg.name||'Player').slice(0,16).replace(/[<>]/g,'');
       const existing=[...players.values()].map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,yaw:p.yaw}));
-      const player={id,name,x:Math.random()*12-6,z:Math.random()*12-6,yaw:0,health:100,ws,money:800,currentWeapon:'pistol',ownedWeapons:new Set(['pistol']),ammo:12,reserve:48,lastShot:0};
+      const player={id,name,x:Math.random()*12-6,z:Math.random()*12-6,yaw:0,health:100,ws,money:800,currentWeapon:'pistol',ownedWeapons:new Set(['pistol']),weaponAmmo:{pistol:{ammo:12,reserve:48}},lastShot:0};
       players.set(id,player);
       send(ws,{type:'init',id,players:existing});
       sendEconomy(player);
@@ -50,22 +50,22 @@ wss.on('connection',ws=>{
       if(!weapon){send(p.ws,{type:'purchase',ok:false,message:'Arma inválida.'});return;}
       if(p.ownedWeapons.has(key)){send(p.ws,{type:'purchase',ok:false,message:'Você já possui essa arma.'});return;}
       if(p.money<weapon.price){send(p.ws,{type:'purchase',ok:false,message:'Dinheiro insuficiente.'});return;}
-      p.money-=weapon.price;p.ownedWeapons.add(key);p.currentWeapon=key;p.ammo=weapon.magazine;p.reserve=weapon.reserve;
+      p.money-=weapon.price;p.ownedWeapons.add(key);p.currentWeapon=key;p.weaponAmmo[key]={ammo:weapon.magazine,reserve:weapon.reserve};
       sendEconomy(p);send(p.ws,{type:'purchase',ok:true,message:'Arma comprada!'});
     }
     if(msg.type==='switchWeapon'){
       const p=players.get(id);if(!p)return;const key=String(msg.weapon||'');
-      if(p.ownedWeapons.has(key)&&WEAPONS[key]){p.currentWeapon=key;p.ammo=WEAPONS[key].magazine;p.reserve=WEAPONS[key].reserve;sendEconomy(p);}
+      if(p.ownedWeapons.has(key)&&WEAPONS[key]){p.currentWeapon=key;sendEconomy(p);}
     }
     if(msg.type==='reload'){
       const p=players.get(id);if(!p)return;const weapon=WEAPONS[p.currentWeapon];
-      if(!weapon||p.ammo>=weapon.magazine||p.reserve<=0)return;
-      const amount=Math.min(weapon.magazine-p.ammo,p.reserve);p.ammo+=amount;p.reserve-=amount;sendEconomy(p);
+      const state=p.weaponAmmo[p.currentWeapon];if(!weapon||!state||state.ammo>=weapon.magazine||state.reserve<=0)return;
+      const amount=Math.min(weapon.magazine-state.ammo,state.reserve);state.ammo+=amount;state.reserve-=amount;sendEconomy(p);
     }
     if(msg.type==='shoot'){
       const shooter=players.get(id);if(!shooter)return;const weapon=WEAPONS[shooter.currentWeapon];if(!weapon)return;
-      const now=Date.now();if(now-shooter.lastShot<weapon.fireDelay||shooter.ammo<=0)return;
-      shooter.lastShot=now;shooter.ammo--;sendEconomy(shooter);
+      const state=shooter.weaponAmmo[shooter.currentWeapon];const now=Date.now();if(now-shooter.lastShot<weapon.fireDelay||!state||state.ammo<=0)return;
+      shooter.lastShot=now;state.ammo--;sendEconomy(shooter);
       const target=players.get(String(msg.target||''));
       if(target&&target.id!==id){
         target.health-=weapon.damage;const killed=target.health<=0;
