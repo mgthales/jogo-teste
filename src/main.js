@@ -47,7 +47,7 @@ let yaw=0, pitch=0, velocityY=0, onGround=true;
 const keys={};
 const clock=new THREE.Clock();
 const raycaster=new THREE.Raycaster();
-let lastShot=0;
+let lastShot=0, hitmarkerTimeout=null;
 
 function addRemote(p) {
   if(p.id===myId || remotePlayers.has(p.id)) return;
@@ -73,9 +73,20 @@ function connect() {
       document.querySelector('#players').textContent=`JOGADORES: ${msg.players.length+1}`;
     }
     if(msg.type==='hit' && msg.target===myId){health=Math.max(0,health-20);document.querySelector('#health').textContent=`${health} HP`;}
+    if(msg.type==='hitConfirm')showHitmarker(!!msg.killed);
     if(msg.type==='shot' && msg.shooter!==myId){ /* visual feedback hook */ }
     if(msg.type==='feed'){const f=document.querySelector('#feed');f.textContent=msg.text;setTimeout(()=>{if(f.textContent===msg.text)f.textContent='';},2500);}
   };
+}
+function showHitmarker(killed){
+  const crosshair=document.querySelector('.crosshair');
+  if(!crosshair)return;
+  clearTimeout(hitmarkerTimeout);
+  crosshair.classList.remove('hit','kill');
+  void crosshair.offsetWidth;
+  crosshair.classList.add('hit');
+  if(killed)crosshair.classList.add('kill');
+  hitmarkerTimeout=setTimeout(()=>crosshair.classList.remove('hit','kill'),killed?320:180);
 }
 function send(data){if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(data));}
 
