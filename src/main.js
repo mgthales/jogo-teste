@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createWeaponModel } from './weapons.js';
 import { buildMap } from './map.js';
 import { animatePlayer, createPlayerModel, setPlayerWeapon } from './player.js';
+import { createEffects } from './effects.js';
 import '../style.css';
 
 const scene = new THREE.Scene();
@@ -22,6 +23,7 @@ scene.add(sun);
 
 const solids = []; // paredes e blocos: barram tiros e movimento
 buildMap(scene, solids);
+const effects = createEffects(scene, solids, camera);
 
 const weapon = new THREE.Group();
 camera.add(weapon);
@@ -115,7 +117,7 @@ function playGunshot(type) {
 }
 
 // Tiro de outro jogador ou bot: mais baixo quanto mais longe
-function playRemoteShot({ weapon: type, x, z }) {
+function playRemoteShot({ weapon: type, origin: [x, , z] }) {
   if (!soundUrls[type]) return;
   const distance = Math.hypot(x - camera.position.x, z - camera.position.z);
   const volume = Math.max(.06, .7 * (1 - distance / 50));
@@ -304,6 +306,7 @@ function connect() {
       renderScoreboard();
     }
     if (msg.type === 'hit' && msg.target === myId) {
+      showDamageFrom(msg.from);
       health = Math.max(0, Number(msg.health) || 0);
       document.querySelector('#health').textContent = `${health} HP`;
     }
@@ -349,6 +352,7 @@ function connect() {
     }
     if (msg.type === 'roundStart') {
       roundOver = false;
+      effects.clear();
       hideScreen();
       setScoreboard(false);
     }
@@ -357,19 +361,16 @@ function connect() {
       playReloadSound();
     }
     if (msg.type === 'ping') send({ type: 'pong', t: msg.t });
-    if (msg.type === 'shot') playRemoteShot(msg);
+    if (msg.type === 'shot') {
+      playRemoteShot(msg);
+      drawRemoteShot(msg);
+    }
     if (msg.type === 'purchase') showShopMessage(msg.message, msg.ok);
     if (msg.type === 'hitConfirm') {
       showHitmarker(!!msg.killed);
       if (msg.headshot) showHeadshot();
     }
-    if (msg.type === 'feed') {
-      const feed = document.querySelector('#feed');
-      feed.textContent = msg.text;
-      setTimeout(() => {
-        if (feed.textContent === msg.text) feed.textContent = '';
-      }, 2500);
-    }
+    if (msg.type === 'feed') addFeed(msg);
   };
 }
 
@@ -479,6 +480,7 @@ function shoot() {
   // Quem foi atingido é decidido pelo servidor; aqui só vai a direção do tiro
   const { direction } = raycaster.ray;
   send({ type: 'shoot', dx: direction.x, dy: direction.y, dz: direction.z });
+  drawOwnShot(raycaster.ray);
 
   const climb = info.recoil * (1 - aim * .4);
   pitch += climb;
@@ -488,6 +490,105 @@ function shoot() {
   kick = 1;
   bloom = Math.min(.05, bloom + info.spread * .45);
   flashUntil = now + 45;
+}
+
+// Traçante e marca do próprio tiro, desenhados na hora (o acerto oficial vem do servidor)
+const muzzle = new THREE.Vector3();
+function drawOwnShot(ray) {
+  const targets = [...remotePlayers.values()].filter((object) => object.visible);
+  raycaster.far = 110;
+  const hit = raycaster.intersectObjects(targets, true).find(({ object }) => {
+    for (let node = object; node; node = node.parent) if (!node.visible) return false;
+    return true;
+  });
+  const wall = effects.surface(ray.origin, ray.direction, 110);
+  let end;
+  if (hit && (!wall || hit.distance < wall.distance)) {
+    end = hit.point;
+    effects.blood(end, ray.direction);
+  } else if (wall) {
+    end = wall.point;
+    effects.impact(wall.point, wall.normal);
+  } else {
+    end = ray.origin.clone().addScaledVector(ray.direction, 110);
+  }
+  weapon.children[0].userData.flash.getWorldPosition(muzzle);
+  effects.tracer(muzzle, end, true);
+}
+
+// Tiro de outro jogador ou bot: traçante saindo da altura da arma dele
+function drawRemoteShot({ origin, dir, distance, player }) {
+  const start = new THREE.Vector3(...origin);
+  const direction = new THREE.Vector3(...dir).normalize();
+  const end = start.clone().addScaledVector(direction, distance);
+  if (player) effects.blood(end, direction);
+  else {
+    const wall = effects.surface(start, direction, distance + .3);
+    if (wall) effects.impact(wall.point, wall.normal);
+  }
+  const gun = start.clone().addScaledVector(direction, .7);
+  gun.y -= .3;
+  effects.tracer(gun, end);
+}
+
+// Indicador de dano: um arco na direção de quem atirou, que acompanha o giro da câmera
+const damageMarks = [];
+function showDamageFrom(from) {
+  if (!from) return;
+  const element = document.createElement('div');
+  element.className = 'damage-mark';
+  element.appendChild(document.createElement('i'));
+  document.querySelector('#damage').appendChild(element);
+  damageMarks.push({ element, from, born: performance.now() });
+  if (damageMarks.length > 6) damageMarks.shift().element.remove();
+}
+
+function updateDamageMarks() {
+  const now = performance.now();
+  for (let i = damageMarks.length - 1; i >= 0; i--) {
+    const mark = damageMarks[i];
+    const age = (now - mark.born) / 1300;
+    if (age >= 1 || dead) {
+      mark.element.remove();
+      damageMarks.splice(i, 1);
+      continue;
+    }
+    const dx = mark.from.x - camera.position.x;
+    const dz = mark.from.z - camera.position.z;
+    const relative = Math.atan2(-dx, -dz) - yaw; // positivo = à esquerda
+    mark.element.style.transform = `rotate(${-relative}rad)`;
+    mark.element.style.opacity = String(Math.min(1, (1 - age) * 2.2));
+  }
+}
+
+// Kill feed com várias linhas
+function addFeed(msg) {
+  const entry = document.createElement('div');
+  entry.className = 'feed-entry';
+  if (msg.kill) {
+    const { killer, killerId, victim, victimId, weapon: gun, headshot } = msg.kill;
+    if (killerId === myId || victimId === myId) entry.classList.add('me');
+    const name = (text, cls) => {
+      const span = document.createElement('span');
+      span.className = cls;
+      span.textContent = text;
+      return span;
+    };
+    entry.append(
+      name(killer, 'killer'),
+      name(weaponInfo[gun]?.name || gun, 'gun'),
+      ...(headshot ? [name('CABEÇA', 'hs')] : []),
+      name(victim, 'victim')
+    );
+  } else {
+    entry.classList.add('info');
+    entry.textContent = msg.text;
+  }
+  const feed = document.querySelector('#feed');
+  feed.appendChild(entry);
+  while (feed.children.length > 6) feed.firstChild.remove();
+  setTimeout(() => entry.classList.add('out'), msg.kill ? 6000 : 3500);
+  setTimeout(() => entry.remove(), msg.kill ? 6500 : 4000);
 }
 
 function currentSpread() {
@@ -633,6 +734,8 @@ function animate() {
   const dt = Math.min(clock.getDelta(), .05);
   update(dt);
   updateWeapon(dt);
+  effects.update(dt);
+  updateDamageMarks();
   for (const model of remotePlayers.values()) animatePlayer(model, model.userData.target, dt);
   renderer.render(scene, camera);
 }

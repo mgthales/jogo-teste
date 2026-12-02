@@ -113,7 +113,8 @@ function kill(shooter,target,headshot){
   target.dead=true;target.health=0;target.deaths++;shooter.kills++;shooter.money+=300;
   cancelReload(target);sendEconomy(shooter);
   send(target.ws,{type:'death',killer:shooter.name,weapon:shooter.currentWeapon,headshot,respawnIn:RESPAWN_MS});
-  feed(`${shooter.name} eliminou ${target.name}${headshot?' na cabeça':''} (+$300).`);
+  broadcast({type:'feed',text:`${shooter.name} eliminou ${target.name}${headshot?' na cabeça':''}.`,
+    kill:{killer:shooter.name,killerId:shooter.id,victim:target.name,victimId:target.id,weapon:shooter.currentWeapon,headshot}});
   target.respawnTimer=setTimeout(()=>respawn(target),RESPAWN_MS);
   if(shooter.kills>=KILL_LIMIT)endRound();
 }
@@ -146,7 +147,6 @@ function fireWeapon(shooter,dir){
   const now=Date.now();
   const state=shooter.weaponAmmo[shooter.currentWeapon];
   shooter.lastShot=now;state.ammo--;sendEconomy(shooter);
-  broadcast({type:'shot',shooter:shooter.id,weapon:shooter.currentWeapon,x:shooter.x,y:shooter.y,z:shooter.z},shooter.ws);
   onShotHeard(botList(),shooter,now);
   const at=now-rewindFor(shooter);
   const targets=[];
@@ -155,12 +155,16 @@ function fireWeapon(shooter,dir){
     const pos=positionAt(p,at,now);
     if(!pos.dead)targets.push({player:p,pos});
   }
-  const hit=traceShot([shooter.x,shooter.y+EYE,shooter.z],dir,targets);
-  if(!hit)return;
+  const origin=[shooter.x,shooter.y+EYE,shooter.z];
+  const hit=traceShot(origin,dir,targets);
+  // Todos (menos o atirador, que já desenhou o próprio tiro) recebem a linha do tiro para o traçante e a marca
+  const r=v=>Math.round(v*1000)/1000;
+  broadcast({type:'shot',shooter:shooter.id,weapon:shooter.currentWeapon,origin:origin.map(r),dir:dir.map(r),distance:r(hit.distance),player:!!hit.player},shooter.ws);
+  if(!hit.player)return;
   const target=hit.player,headshot=hit.headshot,weapon=WEAPONS[shooter.currentWeapon];
   target.health-=Math.round(weapon.damage*(headshot?HEADSHOT_MULTIPLIER:1));
   const killed=target.health<=0;
-  send(target.ws,{type:'hit',target:target.id,health:Math.max(0,target.health)});
+  send(target.ws,{type:'hit',target:target.id,health:Math.max(0,target.health),from:{x:r(shooter.x),z:r(shooter.z)}});
   send(shooter.ws,{type:'hitConfirm',target:target.id,killed,headshot});
   if(target.bot)onBotDamaged(target,shooter,now);
   if(killed)kill(shooter,target,headshot);

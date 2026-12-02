@@ -49,10 +49,10 @@ function hitboxes({ x, y, z }) {
   ];
 }
 
-// targets: [{ player, pos }]. Retorna o primeiro jogador atingido antes de qualquer parede.
+// targets: [{ player, pos }]. Retorna onde o tiro parou e, se for o caso, o jogador atingido.
 export function traceShot(origin, dir, targets) {
   let best = mapDistance(origin, dir);
-  let result = null;
+  let result = { player: null, headshot: false, distance: best };
   for (const { player, pos } of targets) {
     for (const box of hitboxes(pos)) {
       const t = rayBox(origin, dir, box.min, box.max);
