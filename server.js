@@ -18,6 +18,9 @@ const WEAPONS={
   m4a1:{price:3100,damage:28,magazine:30,reserve:90,fireDelay:85}
 };
 
+const BLOCKS=[[-9,-9],[9,-9],[-9,9],[9,9],[0,0],[-16,0],[16,0]];
+function spawnPoint(){let x,z;do{x=Math.random()*12-6;z=Math.random()*12-6;}while(BLOCKS.some(([bx,bz])=>Math.abs(x-bx)<2.2&&Math.abs(z-bz)<2.2));return{x,z};}
+
 app.use(express.static(path.join(__dirname,'dist')));
 app.get('/health',(req,res)=>res.json({ok:true,players:players.size}));
 const send=(ws,data)=>{if(ws.readyState===1)ws.send(JSON.stringify(data));};
@@ -31,7 +34,7 @@ wss.on('connection',ws=>{
     if(msg.type==='join'){
       const name=String(msg.name||'Player').slice(0,16).replace(/[<>]/g,'');
       const existing=[...players.values()].map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,yaw:p.yaw}));
-      const player={id,name,x:Math.random()*12-6,z:Math.random()*12-6,yaw:0,health:100,ws,money:800,currentWeapon:'pistol',ownedWeapons:new Set(['pistol']),weaponAmmo:{pistol:{ammo:12,reserve:48}},lastShot:0};
+      const player={id,name,...spawnPoint(),yaw:0,health:100,ws,money:800,currentWeapon:'pistol',ownedWeapons:new Set(['pistol']),weaponAmmo:{pistol:{ammo:12,reserve:48}},lastShot:0};
       players.set(id,player);
       send(ws,{type:'init',id,players:existing});
       sendEconomy(player);
@@ -64,14 +67,16 @@ wss.on('connection',ws=>{
     }
     if(msg.type==='shoot'){
       const shooter=players.get(id);if(!shooter)return;const weapon=WEAPONS[shooter.currentWeapon];if(!weapon)return;
-      const state=shooter.weaponAmmo[shooter.currentWeapon];const now=Date.now();if(now-shooter.lastShot<weapon.fireDelay||!state||state.ammo<=0)return;
+      const state=shooter.weaponAmmo[shooter.currentWeapon];const now=Date.now();
+      // Folga na cadência: a rede pode entregar dois tiros da rajada mais juntos
+      if(!state)return;if(now-shooter.lastShot<weapon.fireDelay*0.6||state.ammo<=0){sendEconomy(shooter);return;}
       shooter.lastShot=now;state.ammo--;sendEconomy(shooter);
       const target=players.get(String(msg.target||''));
       if(target&&target.id!==id){
         target.health-=weapon.damage;const killed=target.health<=0;
         send(target.ws,{type:'hit',target:target.id,health:target.health});
         send(shooter.ws,{type:'hitConfirm',target:target.id,killed});
-        if(killed){shooter.money+=300;sendEconomy(shooter);target.health=100;target.x=Math.random()*12-6;target.z=Math.random()*12-6;broadcast({type:'feed',text:shooter.name+' eliminou '+target.name+' (+$300).'});}
+        if(killed){shooter.money+=300;sendEconomy(shooter);target.health=100;Object.assign(target,spawnPoint());send(target.ws,{type:'respawn',x:target.x,z:target.z});broadcast({type:'feed',text:shooter.name+' eliminou '+target.name+' (+$300).'});}
       }
       broadcast({type:'shot',shooter:id},ws);
     }

@@ -10,6 +10,9 @@ canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;z-index:2}.
 .crosshair.kill:before,.crosshair.kill:after{background:#ff4545;box-shadow:0 0 6px #7a0000}
 .crosshair.hit{transform:translate(-50%,-50%) scale(1.18)}
 
+.crosshair{transform:translate(-50%,-50%) scale(var(--spread,1))}
+.crosshair.aiming:not(.hit){opacity:0}
+
 /* Loja de armas e economia */
 #money{color:#e7bd65;font-weight:bold;font-size:14px;letter-spacing:1px}
 #weapon-name{border-color:#d6a33f!important;font-size:14px!important}

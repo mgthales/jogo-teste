@@ -18,6 +18,7 @@ const sun = new THREE.DirectionalLight(0xffe2b2, 1.5);
 sun.position.set(-8, 15, 6);
 scene.add(sun);
 
+const solids = []; // paredes e blocos: barram tiros e movimento
 const mat = (color) => new THREE.MeshLambertMaterial({ color });
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), mat(0x77796f));
 floor.rotation.x = -Math.PI / 2;
@@ -28,6 +29,7 @@ function box(x, y, z, sx, sy, sz, color) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat(color));
   mesh.position.set(x, y, z);
   scene.add(mesh);
+  if (sy > 1) solids.push(mesh);
   return mesh;
 }
 
@@ -43,7 +45,6 @@ for (let i = -18; i <= 18; i += 6) box(i, 0.04, 0, 0.12, 0.02, 40, 0x8d8d80);
 const weapon = new THREE.Group();
 camera.add(weapon);
 scene.add(camera);
-equipVisualWeapon('pistol');
 
 const remotePlayers = new Map();
 const playerGeo = new THREE.BoxGeometry(.7, 1.6, .7);
@@ -64,13 +65,21 @@ let pitch = 0;
 let velocityY = 0;
 let onGround = true;
 let lastShot = 0;
+let triggerHeld = false;
+let aimHeld = false;
+let aim = 0; // 0 = arma na cintura, 1 = mirando
+let kick = 0; // coice visual da arma
+let bloom = 0; // dispersão acumulada pela rajada
+let recoilPitch = 0; // quanto a câmera subiu e ainda vai voltar
+let moving = false;
+let flashUntil = 0;
 let hitmarkerTimeout = null;
 
 const weaponInfo = {
-  pistol: { name: 'PISTOLA', fireDelay: 250, magazine: 12 },
-  deagle: { name: 'DESERT EAGLE', fireDelay: 450, magazine: 7 },
-  ak47: { name: 'AK-47', fireDelay: 105, magazine: 30 },
-  m4a1: { name: 'M4A1', fireDelay: 85, magazine: 30 }
+  pistol: { name: 'PISTOLA', fireDelay: 250, magazine: 12, auto: false, aimFov: 60, recoil: .014, spread: .012 },
+  deagle: { name: 'DESERT EAGLE', fireDelay: 450, magazine: 7, auto: false, aimFov: 58, recoil: .045, spread: .014 },
+  ak47: { name: 'AK-47', fireDelay: 105, magazine: 30, auto: true, aimFov: 48, recoil: .017, spread: .018 },
+  m4a1: { name: 'M4A1', fireDelay: 85, magazine: 30, auto: true, aimFov: 45, recoil: .011, spread: .015 }
 };
 const weaponPrices = { pistol: 0, deagle: 700, ak47: 2700, m4a1: 3100 };
 const keys = {};
@@ -161,6 +170,10 @@ function equipVisualWeapon(type) {
   if (weapon.children[0] === model) return;
   weapon.clear();
   weapon.add(model);
+  model.userData.flash.visible = false;
+  triggerHeld = false;
+  bloom = 0;
+  kick = 0;
 }
 
 function updateEconomyHud() {
@@ -190,6 +203,7 @@ function showShopMessage(message, ok) {
 function openShop() {
   if (!joined || shopOpen) return;
   shopOpen = true;
+  releaseInput();
   document.querySelector('#shop').classList.remove('shop-hidden');
   updateShop();
   document.exitPointerLock?.();
@@ -260,6 +274,13 @@ function connect() {
       updateEconomyHud();
       updateShop();
     }
+    if (msg.type === 'respawn') {
+      camera.position.set(msg.x, 1.7, msg.z);
+      velocityY = 0;
+      onGround = true;
+      health = 100;
+      document.querySelector('#health').textContent = `${health} HP`;
+    }
     if (msg.type === 'purchase') showShopMessage(msg.message, msg.ok);
     if (msg.type === 'hitConfirm') showHitmarker(!!msg.killed);
     if (msg.type === 'feed') {
@@ -294,12 +315,17 @@ document.querySelector('#shop').addEventListener('click', (event) => {
 
 document.addEventListener('mousemove', (event) => {
   if (document.pointerLockElement !== renderer.domElement) return;
-  yaw -= event.movementX * .0022;
-  pitch -= event.movementY * .0022;
+  const sensitivity = .0022 * (camera.fov / 75); // mais precisão ao mirar
+  yaw -= event.movementX * sensitivity;
+  pitch -= event.movementY * sensitivity;
+  applyLook();
+});
+
+function applyLook() {
   pitch = Math.max(-1.35, Math.min(1.35, pitch));
   camera.rotation.order = 'YXZ';
   camera.rotation.set(pitch, yaw, 0);
-});
+}
 
 document.addEventListener('keydown', (event) => {
   if (event.code === 'KeyB' && !event.repeat) {
@@ -320,30 +346,51 @@ document.addEventListener('keydown', (event) => {
   if (slots[event.code] && ownedWeapons.includes(slots[event.code])) {
     send({ type: 'switchWeapon', weapon: slots[event.code] });
   }
-  if (event.code === 'KeyR') {
-    const capacity = weaponInfo[currentWeapon]?.magazine || 0;
-    if (ammo < capacity && reserve > 0) playReloadSound();
-    send({ type: 'reload' });
-  }
+  if (event.code === 'KeyR') reload();
 });
 document.addEventListener('keyup', (event) => {
   keys[event.code] = false;
 });
 
-document.addEventListener('mousedown', (event) => {
-  if (event.button !== 0 || !joined || shopOpen || document.pointerLockElement !== renderer.domElement) return;
+function reload() {
+  const capacity = weaponInfo[currentWeapon]?.magazine || 0;
+  if (ammo >= capacity || reserve <= 0) return;
+  playReloadSound();
+  send({ type: 'reload' });
+}
+
+function releaseInput() {
+  triggerHeld = false;
+  aimHeld = false;
+  for (const code of Object.keys(keys)) keys[code] = false;
+}
+
+function canAct() {
+  return joined && !shopOpen && document.pointerLockElement === renderer.domElement;
+}
+
+function shoot() {
+  const info = weaponInfo[currentWeapon];
   const now = performance.now();
-  const delay = weaponInfo[currentWeapon]?.fireDelay || 250;
-  if (now - lastShot < delay) return;
+  if (now - lastShot < info.fireDelay) return;
   if (ammo <= 0) {
+    triggerHeld = false;
     playEmptySound();
+    reload();
     return;
   }
-  lastShot = now;
+  // Mantém a cadência estável na rajada, sem depender da taxa de quadros
+  lastShot = now - lastShot < info.fireDelay * 2 ? lastShot + info.fireDelay : now;
+  ammo--;
+  document.querySelector('#ammo').textContent = `${ammo} / ${reserve}`;
   playGunshot(currentWeapon);
 
-  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-  const hits = raycaster.intersectObjects([...remotePlayers.values()], true);
+  const spread = currentSpread();
+  const angle = Math.random() * Math.PI * 2;
+  const radius = Math.random() * spread;
+  camera.updateMatrixWorld();
+  raycaster.setFromCamera(new THREE.Vector2(Math.cos(angle) * radius / camera.aspect, Math.sin(angle) * radius), camera);
+  const hits = raycaster.intersectObjects([...solids, ...remotePlayers.values()], true);
   let targetId = null;
   if (hits.length) {
     const group = hits[0].object.parent;
@@ -355,7 +402,93 @@ document.addEventListener('mousedown', (event) => {
     }
   }
   send({ type: 'shoot', target: targetId });
+
+  const climb = info.recoil * (1 - aim * .4);
+  pitch += climb;
+  recoilPitch += climb * .7;
+  yaw += (Math.random() - .5) * climb * .5;
+  applyLook();
+  kick = 1;
+  bloom = Math.min(.05, bloom + info.spread * .45);
+  flashUntil = now + 45;
+}
+
+function currentSpread() {
+  const base = weaponInfo[currentWeapon].spread;
+  const stance = (moving ? 1.8 : 1) * (onGround ? 1 : 2.2);
+  return (base * stance + bloom) * (1 - aim * .85);
+}
+
+function updateWeapon(dt) {
+  const info = weaponInfo[currentWeapon];
+  aim += ((aimHeld && !shopOpen ? 1 : 0) - aim) * Math.min(1, dt * 14);
+  kick *= Math.exp(-dt * 16);
+  bloom *= Math.exp(-dt * 7);
+  const recover = recoilPitch * Math.min(1, dt * 8);
+  if (recover > .00001) {
+    recoilPitch -= recover;
+    pitch -= recover;
+    applyLook();
+  }
+
+  const fov = THREE.MathUtils.lerp(75, info.aimFov, aim);
+  if (Math.abs(camera.fov - fov) > .01) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+
+  const model = weapon.children[0];
+  const { hip, aim: sights, flash } = model.userData;
+  const push = kick * (.05 - aim * .025);
+  model.position.set(
+    THREE.MathUtils.lerp(hip[0], sights[0], aim),
+    THREE.MathUtils.lerp(hip[1], sights[1], aim),
+    THREE.MathUtils.lerp(hip[2], sights[2], aim) + push
+  );
+  model.rotation.set((.03 + kick * .07) * (1 - aim), .24 * (1 - aim), 0);
+  flash.visible = performance.now() < flashUntil;
+  if (flash.visible) flash.rotation.z = Math.random() * Math.PI;
+
+  const crosshair = document.querySelector('.crosshair');
+  crosshair.classList.toggle('aiming', aim > .5);
+  crosshair.style.setProperty('--spread', 1 + currentSpread() * 18);
+}
+
+document.addEventListener('mousedown', (event) => {
+  if (!canAct()) return;
+  if (event.button === 2) aimHeld = true;
+  if (event.button === 0) {
+    triggerHeld = true;
+    shoot();
+  }
 });
+document.addEventListener('mouseup', (event) => {
+  if (event.button === 0) triggerHeld = false;
+  if (event.button === 2) aimHeld = false;
+});
+document.addEventListener('contextmenu', (event) => event.preventDefault());
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement !== renderer.domElement) releaseInput();
+});
+addEventListener('blur', releaseInput);
+renderer.domElement.addEventListener('click', () => {
+  if (joined && !shopOpen) renderer.domElement.requestPointerLock?.();
+});
+
+// Empurra o jogador para fora de paredes e blocos
+function collide(position) {
+  const radius = .35;
+  for (const solid of solids) {
+    const { width, depth } = solid.geometry.parameters;
+    const dx = position.x - solid.position.x;
+    const dz = position.z - solid.position.z;
+    const overlapX = width / 2 + radius - Math.abs(dx);
+    const overlapZ = depth / 2 + radius - Math.abs(dz);
+    if (overlapX <= 0 || overlapZ <= 0) continue;
+    if (overlapX < overlapZ) position.x += Math.sign(dx || 1) * overlapX;
+    else position.z += Math.sign(dz || 1) * overlapZ;
+  }
+}
 
 function update(dt) {
   if (!joined || shopOpen) return;
@@ -366,7 +499,8 @@ function update(dt) {
   if (keys.KeyS) move.sub(forward);
   if (keys.KeyD) move.add(right);
   if (keys.KeyA) move.sub(right);
-  if (move.lengthSq()) move.normalize().multiplyScalar(6 * dt);
+  moving = move.lengthSq() > 0;
+  if (moving) move.normalize().multiplyScalar((6 - aim * 2.8) * dt);
   camera.position.add(move);
   velocityY -= 14 * dt;
   camera.position.y += velocityY * dt;
@@ -377,7 +511,9 @@ function update(dt) {
   }
   camera.position.x = THREE.MathUtils.clamp(camera.position.x, -21, 21);
   camera.position.z = THREE.MathUtils.clamp(camera.position.z, -21, 21);
-  weapon.position.y = Math.sin(clock.elapsedTime * 10) * (move.lengthSq() ? .012 : 0);
+  collide(camera.position);
+  weapon.position.y = Math.sin(clock.elapsedTime * 10) * (moving ? .012 * (1 - aim * .85) : 0);
+  if (triggerHeld && weaponInfo[currentWeapon].auto && canAct()) shoot();
   send({ type: 'move', x: camera.position.x, z: camera.position.z, yaw });
 }
 
@@ -385,8 +521,10 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), .05);
   update(dt);
+  updateWeapon(dt);
   renderer.render(scene, camera);
 }
+equipVisualWeapon('pistol');
 animate();
 
 addEventListener('resize', () => {

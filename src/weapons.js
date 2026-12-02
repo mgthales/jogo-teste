@@ -112,7 +112,7 @@ function deagle() {
   for (let i = 0; i < 7; i++) block(g, .155 + i * .027, .102, .009, .006, .028, DARK);
   block(g, .085, .066, .09, .028, .071, DARK);
   tube(g, .342, .056, .017, .012, BLACK);
-  block(g, .315, .111, .016, .022, .01, BLACK);
+  block(g, .315, .099, .016, .022, .01, BLACK);
   for (const x of [-.021, .021]) block(g, -.088, .096, .022, .024, .014, BLACK, x);
   block(g, -.125, .07, .022, .035, .016, DARK); // cão
   triggerGuard(g, .035, -.04);
@@ -202,12 +202,38 @@ const poses = {
   ak47: [.22, -.2, -.68],
   m4a1: [.22, -.22, -.68]
 };
+// Pontos usados na mira e no clarão: altura da linha de visada, distância ao
+// mirar, ponta do cano [y, u]
+const specs = {
+  pistol: { sightY: .088, aimZ: -.5, muzzle: [.036, .28] },
+  deagle: { sightY: .111, aimZ: -.55, muzzle: [.056, .37] },
+  ak47: { sightY: .096, aimZ: -.6, muzzle: [.005, .72] },
+  m4a1: { sightY: .12, aimZ: -.6, muzzle: [.015, .71] }
+};
+
+function muzzleFlash([y, u]) {
+  const material = new THREE.MeshBasicMaterial({
+    color: 0xffc457, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  const flash = new THREE.Group();
+  for (const [sx, sy] of [[.11, .028], [.028, .11], [.052, .052]]) {
+    flash.add(new THREE.Mesh(new THREE.BoxGeometry(sx, sy, .012), material));
+  }
+  flash.position.set(0, y, -u);
+  flash.visible = false;
+  return flash;
+}
+
 const cache = new Map();
 
 export function createWeaponModel(type) {
   const key = builders[type] ? type : 'pistol';
   if (!cache.has(key)) {
     const model = builders[key]();
+    const spec = specs[key];
+    const flash = muzzleFlash(spec.muzzle);
+    model.add(flash);
+    model.userData = { flash, hip: poses[key], aim: [0, -spec.sightY, spec.aimZ] };
     model.position.set(...poses[key]);
     model.rotation.set(.03, .24, 0);
     cache.set(key, model);

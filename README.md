@@ -8,7 +8,7 @@ Protótipo inicial de FPS 3D low-poly com Three.js e servidor multiplayer via We
 
 ## Executar localmente
 1. Extraia o projeto.
-2. Abra um terminal na pasta `classic-fps-browser`.
+2. Abra um terminal na pasta do projeto.
 3. Instale as dependências:
    ```bash
    npm install
@@ -24,7 +24,10 @@ O cliente usa WebSocket em `ws://<host>:3001`. Para jogar pela internet, hospede
 ## Controles
 - WASD: movimentação
 - Mouse: olhar/mirar
-- Clique esquerdo: disparar
+- Clique esquerdo: disparar (segure para rajada na AK-47 e M4A1)
+- Botão direito (segurar): mirar
+- B: loja de armas
+- 1–4: trocar de arma
 - R: recarregar
 - Espaço: pular
 - ESC: liberar o mouse
