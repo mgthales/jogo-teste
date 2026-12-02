@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createWeaponModel } from './weapons.js';
 import '../style.css';
 
 const scene = new THREE.Scene();
@@ -6,7 +7,7 @@ scene.background = new THREE.Color(0x91a0a4);
 scene.fog = new THREE.Fog(0x91a0a4, 24, 75);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 120);
 camera.position.set(0, 1.7, 7);
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
@@ -42,6 +43,7 @@ for (let i = -18; i <= 18; i += 6) box(i, 0.04, 0, 0.12, 0.02, 40, 0x8d8d80);
 const weapon = new THREE.Group();
 camera.add(weapon);
 scene.add(camera);
+equipVisualWeapon('pistol');
 
 const remotePlayers = new Map();
 const playerGeo = new THREE.BoxGeometry(.7, 1.6, .7);
@@ -155,27 +157,10 @@ function removeRemote(id) {
 }
 
 function equipVisualWeapon(type) {
-  while (weapon.children.length) weapon.remove(weapon.children[0]);
-  const rifle = type === 'ak47' || type === 'm4a1';
-  const color = type === 'deagle' ? 0x777b80 : type === 'ak47' ? 0x6b4a2d : type === 'm4a1' ? 0x343d43 : 0x252a2d;
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(rifle ? .22 : .18, rifle ? .18 : .16, rifle ? .82 : .65),
-    mat(color)
-  );
-  body.position.set(.34, -.28, rifle ? -.62 : -.55);
-  weapon.add(body);
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, rifle ? .62 : .45, 6), mat(0x111416));
-  barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(.34, -.25, rifle ? -1.12 : -.98);
-  weapon.add(barrel);
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(.12, .25, .14), mat(0x493a2b));
-  grip.position.set(.34, -.45, -.42);
-  weapon.add(grip);
-  if (rifle) {
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(.16, .16, .28), mat(color));
-    stock.position.set(.34, -.27, -.15);
-    weapon.add(stock);
-  }
+  const model = createWeaponModel(type);
+  if (weapon.children[0] === model) return;
+  weapon.clear();
+  weapon.add(model);
 }
 
 function updateEconomyHud() {
