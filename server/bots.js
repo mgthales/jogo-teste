@@ -50,11 +50,12 @@ export function onShotHeard(bots, shooter, now) {
 
 const eye = (p) => [p.x, p.y + EYE, p.z];
 
-function visibleEnemy(bot, players, cfg, now) {
+function visibleEnemy(bot, api, cfg, now) {
+  const { players } = api;
   const s = bot.bot;
   let best = null;
   for (const p of players) {
-    if (p === bot || p.dead) continue;
+    if (p.dead || !api.enemies(bot, p)) continue;
     const dx = p.x - bot.x, dz = p.z - bot.z;
     const dist = Math.hypot(dx, dz);
     if (dist > cfg.sight) continue;
@@ -108,13 +109,13 @@ function navigate(bot, goal, now, speed, dt, face) {
   return false;
 }
 
-// api: { players, difficulty, fire(bot, dir, factor), reload(bot), ammo(bot) }
+// api: { players, difficulty, enemies(a, b), fire(bot, dir, factor), reload(bot), ammo(bot) }
 export function updateBot(bot, api, now, dt) {
   const s = bot.bot;
   const cfg = DIFFICULTIES[api.difficulty] || DIFFICULTIES.normal;
   if (!freeAt(bot.x, bot.z)) Object.assign(bot, nearestFree(bot.x, bot.z));
 
-  const seen = visibleEnemy(bot, api.players, cfg, now);
+  const seen = visibleEnemy(bot, api, cfg, now);
   if (seen) {
     if (s.target !== seen.player) {
       s.target = seen.player;

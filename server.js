@@ -23,6 +23,8 @@ const WEAPONS={
 const HEADSHOT_MULTIPLIER=2.5;
 const RESPAWN_MS=3000;
 const KILL_LIMIT=Number(process.env.KILL_LIMIT||10);
+const TEAM_KILL_LIMIT=Number(process.env.TEAM_KILL_LIMIT||25);
+const TEAM_NAMES={A:'AZUL',B:'LARANJA'};
 const ROUND_MS=Number(process.env.ROUND_MS||5*60*1000);
 const INTERMISSION_MS=Number(process.env.INTERMISSION_MS||8000);
 const MAX_BOTS=7;
@@ -31,18 +33,25 @@ const MAX_BOTS=7;
 const INTERP_MS=90;
 const MAX_REWIND_MS=300;
 const HISTORY_MS=1000;
-const round={number:1,endsAt:Date.now()+ROUND_MS,over:null};
+const round={number:1,endsAt:Date.now()+ROUND_MS,over:null,timer:null};
+// mode: 'ffa' (todos contra todos) ou 'tdm' (equipes)
+const game={mode:'ffa',teamKills:{A:0,B:0}};
+const teamMode=()=>game.mode==='tdm';
+const enemies=(a,b)=>a!==b&&(!teamMode()||a.team!==b.team);
+const killLimit=()=>teamMode()?TEAM_KILL_LIMIT:KILL_LIMIT;
 const bots={difficulty:'normal'};
 
 const humans=()=>[...players.values()].filter(p=>!p.bot);
 const botList=()=>[...players.values()].filter(p=>p.bot);
 
 // Sorteia entre os três pontos de renascimento mais distantes dos inimigos vivos
+// Em equipes, cada time nasce do seu lado do mapa (azul em z<0, laranja em z>0)
 function spawnPoint(self){
-  const enemies=[...players.values()].filter(p=>p!==self&&!p.dead);
-  const ranked=SPAWNS.map(([x,z])=>({x,z,y:0,safety:Math.min(99,...enemies.map(p=>Math.hypot(p.x-x,p.z-z)))+Math.random()}))
+  const foes=[...players.values()].filter(p=>p!==self&&!p.dead&&(!self||enemies(self,p)));
+  const side=teamMode()&&self?.team?SPAWNS.filter(([,z])=>self.team==='A'?z<0:z>0):SPAWNS;
+  const ranked=side.map(([x,z])=>({x,z,y:0,safety:Math.min(99,...foes.map(p=>Math.hypot(p.x-x,p.z-z)))+Math.random()}))
     .sort((a,b)=>b.safety-a.safety);
-  const pool=enemies.length?ranked.slice(0,3):ranked;
+  const pool=foes.length?ranked.slice(0,3):ranked;
   const {x,y,z}=pool[Math.floor(Math.random()*pool.length)];
   return{x,y,z};
 }
@@ -91,32 +100,42 @@ function resetPlayer(p){
   respawn(p);
 }
 function makePlayer(id,name,ws,bot=false){
-  const p={id,name,x:0,y:0,z:0,yaw:0,health:100,ws,bot:bot?createBotState():null,rtt:0,history:[],
+  const p={id,name,team:null,x:0,y:0,z:0,yaw:0,health:100,ws,bot:bot?createBotState():null,rtt:0,history:[],
     money:800,currentWeapon:'pistol',ownedWeapons:new Set(['pistol']),weaponAmmo:{},lastShot:0,kills:0,deaths:0,dead:false,reloadTimer:null,respawnTimer:null};
   return p;
 }
-const scores=()=>[...players.values()].map(({id,name,kills,deaths})=>({id,name,kills,deaths}));
+const scores=()=>[...players.values()].map(({id,name,kills,deaths,team})=>({id,name,kills,deaths,team}));
 function endRound(){
-  const ranking=scores().sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths);
-  const [first,second]=ranking;
-  const tie=!first||first.kills===0||(second&&second.kills===first.kills&&second.deaths===first.deaths);
-  round.over={type:'roundEnd',round:round.number,winner:tie?null:first.name,nextAt:Date.now()+INTERMISSION_MS};
+  let winner=null;
+  if(teamMode()){
+    const {A,B}=game.teamKills;
+    winner=A===B?null:`Equipe ${TEAM_NAMES[A>B?'A':'B']} (${Math.max(A,B)} × ${Math.min(A,B)})`;
+  }else{
+    const ranking=scores().sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths);
+    const [first,second]=ranking;
+    const tie=!first||first.kills===0||(second&&second.kills===first.kills&&second.deaths===first.deaths);
+    winner=tie?null:first.name;
+  }
+  round.over={type:'roundEnd',round:round.number,winner,nextAt:Date.now()+INTERMISSION_MS};
   for(const p of players.values()){clearTimeout(p.respawnTimer);cancelReload(p);}
   broadcast({...round.over,nextIn:INTERMISSION_MS});
-  setTimeout(()=>{
-    round.number++;round.over=null;round.endsAt=Date.now()+ROUND_MS;
-    broadcast({type:'roundStart',round:round.number});
-    for(const p of players.values())resetPlayer(p);
-  },INTERMISSION_MS);
+  round.timer=setTimeout(startRound,INTERMISSION_MS);
+}
+function startRound(){
+  clearTimeout(round.timer);round.timer=null;
+  round.number++;round.over=null;round.endsAt=Date.now()+ROUND_MS;game.teamKills={A:0,B:0};
+  broadcast({type:'roundStart',round:round.number});
+  for(const p of players.values())resetPlayer(p);
 }
 function kill(shooter,target,headshot){
   target.dead=true;target.health=0;target.deaths++;shooter.kills++;shooter.money+=300;
   cancelReload(target);sendEconomy(shooter);
   send(target.ws,{type:'death',killer:shooter.name,weapon:shooter.currentWeapon,headshot,respawnIn:RESPAWN_MS});
   broadcast({type:'feed',text:`${shooter.name} eliminou ${target.name}${headshot?' na cabeça':''}.`,
-    kill:{killer:shooter.name,killerId:shooter.id,victim:target.name,victimId:target.id,weapon:shooter.currentWeapon,headshot}});
+    kill:{killer:shooter.name,killerId:shooter.id,killerTeam:shooter.team,victim:target.name,victimId:target.id,victimTeam:target.team,weapon:shooter.currentWeapon,headshot}});
   target.respawnTimer=setTimeout(()=>respawn(target),RESPAWN_MS);
-  if(shooter.kills>=KILL_LIMIT)endRound();
+  if(teamMode()){if(++game.teamKills[shooter.team]>=TEAM_KILL_LIMIT)endRound();}
+  else if(shooter.kills>=KILL_LIMIT)endRound();
 }
 
 // ---------- Histórico de posições para conferir tiros no passado ----------
@@ -151,7 +170,7 @@ function fireWeapon(shooter,dir){
   const at=now-rewindFor(shooter);
   const targets=[];
   for(const p of players.values()){
-    if(p===shooter||p.dead)continue;
+    if(p.dead||!enemies(shooter,p))continue; // sem fogo amigo: a bala atravessa aliados
     const pos=positionAt(p,at,now);
     if(!pos.dead)targets.push({player:p,pos});
   }
@@ -170,6 +189,28 @@ function fireWeapon(shooter,dir){
   if(killed)kill(shooter,target,headshot);
 }
 
+// ---------- Equipes ----------
+// Humanos ficam no time em que entraram; os bots são redistribuídos para equilibrar
+function rebalance(){
+  if(!teamMode()){for(const p of players.values())p.team=null;return;}
+  const count={A:0,B:0};
+  for(const p of humans())if(p.team)count[p.team]++;
+  for(const p of humans())if(!p.team){p.team=count.A<=count.B?'A':'B';count[p.team]++;}
+  for(const bot of botList()){
+    const team=count.A<=count.B?'A':'B';count[team]++;
+    if(bot.team!==team){const had=bot.team;bot.team=team;if(had&&!bot.dead&&!round.over)respawn(bot);}
+  }
+}
+function setMode(mode,by){
+  if(mode!=='ffa'&&mode!=='tdm'||mode===game.mode)return false;
+  game.mode=mode;
+  for(const p of players.values())p.team=null;
+  rebalance();
+  if(by)feed(`${by} mudou o modo para ${mode==='tdm'?'equipes':'todos contra todos'}. Novo round!`);
+  round.number--;startRound(); // começa do zero com o novo modo
+  return true;
+}
+
 // ---------- Bots ----------
 function setBots(count,difficulty,by){
   count=Math.max(0,Math.min(MAX_BOTS,Math.floor(count)));
@@ -180,12 +221,13 @@ function setBots(count,difficulty,by){
   for(let i=current.length;i<count;i++){
     const name='BOT '+BOT_NAMES.find(n=>!used.has('BOT '+n));used.add(name);
     const bot=makePlayer('bot-'+randomUUID(),name,null,true);
-    players.set(bot.id,bot);resetPlayer(bot);
+    players.set(bot.id,bot);rebalance();resetPlayer(bot);
   }
+  rebalance();
   if(by)feed(count?`${by} colocou ${count} bot${count>1?'s':''} (${DIFFICULTIES[bots.difficulty].label}).`:`${by} tirou os bots.`);
 }
 const botApi={
-  players:null,difficulty:null,
+  players:null,difficulty:null,enemies,
   fire(p,dir,factor){
     const weapon=WEAPONS[p.currentWeapon],state=p.weaponAmmo[p.currentWeapon];
     if(p.reloadTimer||Date.now()-p.lastShot<weapon.fireDelay*factor)return false;
@@ -213,15 +255,15 @@ wss.on('connection',ws=>{
       const existing=[...players.values()].map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,z:p.z,yaw:p.yaw}));
       if(humans().length===0&&!round.over)round.endsAt=Date.now()+ROUND_MS;
       const player=makePlayer(id,name,ws);
-      Object.assign(player,spawnPoint(),{weaponAmmo:{pistol:{ammo:12,reserve:48}}});
       players.set(id,player);
       send(ws,{type:'init',id,players:existing});
-      send(ws,{type:'respawn',x:player.x,z:player.z});
-      sendEconomy(player);
-      if(round.over)send(ws,{...round.over,nextIn:round.over.nextAt-Date.now()});
       feed(`${name} entrou na partida.`,ws);
+      const reset=setMode(String(msg.mode||''),name);
+      rebalance();
       const count=Number(msg.bots);
       if(Number.isFinite(count)&&count>=0&&(count!==botList().length||msg.difficulty!==bots.difficulty))setBots(count,String(msg.difficulty||''),name);
+      if(!reset)resetPlayer(player);
+      if(round.over)send(ws,{...round.over,nextIn:round.over.nextAt-Date.now()});
     }
     if(msg.type==='pong'){
       const p=players.get(id),sample=Date.now()-Number(msg.t);
@@ -262,6 +304,7 @@ wss.on('connection',ws=>{
     const p=players.get(id);if(!p)return;
     clearTimeout(p.respawnTimer);cancelReload(p);players.delete(id);feed(`${p.name} saiu da partida.`);
     if(!humans().length)setBots(0); // ninguém jogando: bots saem também
+    else rebalance();
   });
 });
 
@@ -271,8 +314,8 @@ setInterval(()=>{
   record(now);
   if(!round.over&&humans().length&&now>=round.endsAt)endRound();
   if(tick++%40===0)broadcast({type:'ping',t:now});
-  const state=[...players.values()].map(({id,name,x,y,z,yaw,health,kills,deaths,dead,currentWeapon,bot})=>({id,name,x,y,z,yaw,health,kills,deaths,dead,weapon:currentWeapon,bot:!!bot}));
-  broadcast({type:'state',players:state,round:round.number,timeLeft:round.over?0:Math.max(0,round.endsAt-now),killLimit:KILL_LIMIT});
+  const state=[...players.values()].map(({id,name,team,x,y,z,yaw,health,kills,deaths,dead,currentWeapon,bot})=>({id,name,team,x,y,z,yaw,health,kills,deaths,dead,weapon:currentWeapon,bot:!!bot}));
+  broadcast({type:'state',players:state,round:round.number,timeLeft:round.over?0:Math.max(0,round.endsAt-now),killLimit:killLimit(),mode:game.mode,teamKills:game.teamKills});
 },50);
 
 server.listen(PORT,'0.0.0.0',()=>console.log(`FPS server on http://localhost:${PORT}`));

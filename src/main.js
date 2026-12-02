@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createWeaponModel } from './weapons.js';
 import { buildMap } from './map.js';
-import { animatePlayer, createPlayerModel, setPlayerWeapon } from './player.js';
+import { animatePlayer, createPlayerModel, setPlayerTeam, setPlayerWeapon } from './player.js';
 import { createEffects } from './effects.js';
 import '../style.css';
 
@@ -41,6 +41,25 @@ let money = 800;
 let currentWeapon = 'pistol';
 let ownedWeapons = ['pistol'];
 let shopOpen = false;
+let settingsOpen = false;
+let myTeam = null;
+let gameMode = 'ffa';
+const TEAM_NAMES = { A: 'AZUL', B: 'LARANJA' };
+
+// Configurações salvas neste navegador
+const settings = { sensitivity: 1, volume: .8 };
+try {
+  Object.assign(settings, JSON.parse(localStorage.getItem('classicfps-settings') || '{}'));
+} catch {
+  // armazenamento indisponível: usa o padrão
+}
+function saveSettings() {
+  try {
+    localStorage.setItem('classicfps-settings', JSON.stringify(settings));
+  } catch {
+    // sem armazenamento: vale só nesta sessão
+  }
+}
 let yaw = 0;
 let pitch = 0;
 let velocityY = 0;
@@ -101,7 +120,7 @@ function playSound(name, options = {}) {
   const original = soundCache.get(name);
   if (!original) return;
   const audio = original.cloneNode();
-  audio.volume = options.volume ?? original.volume;
+  audio.volume = Math.min(1, (options.volume ?? original.volume) * settings.volume);
   audio.playbackRate = options.playbackRate ?? 1;
   audio.currentTime = 0;
   audio.play().catch(() => {
@@ -190,8 +209,44 @@ function showShopMessage(message, ok) {
   element.style.color = ok ? '#9bd18b' : '#f08b7d';
 }
 
+function openSettings() {
+  if (settingsOpen) return;
+  if (shopOpen) closeShop();
+  settingsOpen = true;
+  releaseInput();
+  document.querySelector('#settings').classList.remove('shop-hidden');
+  document.exitPointerLock?.();
+}
+
+function closeSettings() {
+  if (!settingsOpen) return;
+  settingsOpen = false;
+  document.querySelector('#settings').classList.add('shop-hidden');
+  if (joined && !shopOpen) renderer.domElement.requestPointerLock?.();
+}
+
+function bindSetting(id, key, format, toValue) {
+  const input = document.querySelector(id);
+  const label = document.querySelector(`${id}-value`);
+  input.value = key === 'volume' ? Math.round(settings.volume * 100) : settings[key];
+  label.textContent = format(settings[key]);
+  input.addEventListener('input', () => {
+    settings[key] = toValue(Number(input.value));
+    label.textContent = format(settings[key]);
+    saveSettings();
+  });
+}
+bindSetting('#sensitivity', 'sensitivity', (v) => `${v.toFixed(2)}x`, (v) => v);
+bindSetting('#volume', 'volume', (v) => `${Math.round(v * 100)}%`, (v) => v / 100);
+document.querySelector('#volume').addEventListener('change', () => playSound('pistol', { volume: .6 }));
+document.querySelector('#open-settings').addEventListener('click', openSettings);
+document.querySelector('#close-settings').addEventListener('click', closeSettings);
+document.querySelector('#settings').addEventListener('click', (event) => {
+  if (event.target.id === 'settings') closeSettings();
+});
+
 function openShop() {
-  if (!joined || shopOpen || roundOver) return;
+  if (!joined || shopOpen || roundOver || settingsOpen) return;
   shopOpen = true;
   releaseInput();
   document.querySelector('#shop').classList.remove('shop-hidden');
@@ -248,19 +303,48 @@ function setScoreboard(visible) {
   renderScoreboard();
 }
 
+function scoreRow(player) {
+  const row = document.createElement('tr');
+  if (player.id === myId) row.className = 'me';
+  if (player.team) row.classList.add(`team-${player.team}`);
+  for (const value of [player.name, player.kills, player.deaths]) {
+    const cell = document.createElement('td');
+    cell.textContent = value;
+    row.appendChild(cell);
+  }
+  return row;
+}
+
 function renderScoreboard() {
   const ranking = [...scoreboardPlayers].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
-  const rows = ranking.map((player) => {
-    const row = document.createElement('tr');
-    if (player.id === myId) row.className = 'me';
-    for (const value of [player.name, player.kills, player.deaths]) {
+  let rows;
+  if (gameMode === 'tdm') {
+    rows = [];
+    for (const team of ['A', 'B']) {
+      const members = ranking.filter((player) => player.team === team);
+      const header = document.createElement('tr');
+      header.className = `team-header team-${team}`;
       const cell = document.createElement('td');
-      cell.textContent = value;
-      row.appendChild(cell);
+      cell.colSpan = 3;
+      cell.textContent = `EQUIPE ${TEAM_NAMES[team]}${team === myTeam ? ' (você)' : ''} — ${members.reduce((sum, p) => sum + p.kills, 0)} abates`;
+      header.appendChild(cell);
+      rows.push(header, ...members.map(scoreRow));
     }
-    return row;
-  });
+  } else {
+    rows = ranking.map(scoreRow);
+  }
   document.querySelector('#score-rows').replaceChildren(...rows);
+}
+
+// Placar dos times no topo da tela
+function updateTeamScore(teamKills, limit) {
+  const element = document.querySelector('#teamscore');
+  element.classList.toggle('show', gameMode === 'tdm');
+  if (gameMode !== 'tdm' || !teamKills) return;
+  document.querySelector('#score-a').textContent = teamKills.A;
+  document.querySelector('#score-b').textContent = teamKills.B;
+  document.querySelector('#score-limit').textContent = `META ${limit}`;
+  element.dataset.team = myTeam || '';
 }
 
 function connect() {
@@ -272,7 +356,8 @@ function connect() {
       type: 'join',
       name: document.querySelector('#nickname').value.trim() || 'Player',
       bots: Number(document.querySelector('#bots').value),
-      difficulty: document.querySelector('#difficulty').value
+      difficulty: document.querySelector('#difficulty').value,
+      mode: document.querySelector('#mode').value
     }));
   };
   socket.onclose = () => {
@@ -288,21 +373,25 @@ function connect() {
     }
     if (msg.type === 'state') {
       const alive = new Set(msg.players.map((player) => player.id));
+      gameMode = msg.mode || 'ffa';
+      myTeam = msg.players.find((player) => player.id === myId)?.team || null;
       msg.players.forEach((player) => {
         addRemote(player);
         const object = remotePlayers.get(player.id);
         if (object) {
           object.userData.target = { x: player.x, y: player.y || 0, z: player.z, yaw: player.yaw || 0 };
           setPlayerWeapon(object, player.weapon || 'pistol');
+          setPlayerTeam(object, player.team || null, player.name, !!player.team && player.team === myTeam);
           object.visible = !player.dead;
         }
       });
+      updateTeamScore(msg.teamKills, msg.killLimit);
       for (const id of remotePlayers.keys()) if (!alive.has(id)) removeRemote(id);
       document.querySelector('#players').textContent = `JOGADORES: ${msg.players.length}`;
       scoreboardPlayers = msg.players;
       const seconds = Math.ceil(msg.timeLeft / 1000);
       document.querySelector('#round').textContent =
-        `ROUND ${msg.round} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · META ${msg.killLimit}`;
+        `ROUND ${msg.round} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · META ${msg.killLimit}${gameMode === 'tdm' ? ' (EQUIPE)' : ''}`;
       renderScoreboard();
     }
     if (msg.type === 'hit' && msg.target === myId) {
@@ -396,7 +485,7 @@ document.querySelector('#shop').addEventListener('click', (event) => {
 
 document.addEventListener('mousemove', (event) => {
   if (document.pointerLockElement !== renderer.domElement) return;
-  const sensitivity = .0022 * (camera.fov / 75); // mais precisão ao mirar
+  const sensitivity = .0022 * (camera.fov / 75) * settings.sensitivity; // mais precisão ao mirar
   yaw -= event.movementX * sensitivity;
   pitch -= event.movementY * sensitivity;
   applyLook();
@@ -412,6 +501,15 @@ document.addEventListener('keydown', (event) => {
   if (event.code === 'Tab' && joined) {
     event.preventDefault();
     setScoreboard(true);
+    return;
+  }
+  if (event.code === 'KeyO' && !event.repeat && joined) {
+    if (settingsOpen) closeSettings();
+    else openSettings();
+    return;
+  }
+  if (settingsOpen) {
+    if (event.code === 'Escape') closeSettings();
     return;
   }
   if (event.code === 'KeyB' && !event.repeat) {
@@ -453,7 +551,7 @@ function releaseInput() {
 }
 
 function canAct() {
-  return joined && !shopOpen && !dead && !roundOver && document.pointerLockElement === renderer.domElement;
+  return joined && !shopOpen && !settingsOpen && !dead && !roundOver && document.pointerLockElement === renderer.domElement;
 }
 
 function shoot() {
@@ -566,7 +664,7 @@ function addFeed(msg) {
   const entry = document.createElement('div');
   entry.className = 'feed-entry';
   if (msg.kill) {
-    const { killer, killerId, victim, victimId, weapon: gun, headshot } = msg.kill;
+    const { killer, killerId, killerTeam, victim, victimId, victimTeam, weapon: gun, headshot } = msg.kill;
     if (killerId === myId || victimId === myId) entry.classList.add('me');
     const name = (text, cls) => {
       const span = document.createElement('span');
@@ -575,10 +673,10 @@ function addFeed(msg) {
       return span;
     };
     entry.append(
-      name(killer, 'killer'),
+      name(killer, `killer ${killerTeam ? `team-${killerTeam}` : ''}`),
       name(weaponInfo[gun]?.name || gun, 'gun'),
       ...(headshot ? [name('CABEÇA', 'hs')] : []),
-      name(victim, 'victim')
+      name(victim, `victim ${victimTeam ? `team-${victimTeam}` : ''}`)
     );
   } else {
     entry.classList.add('info');
@@ -664,7 +762,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 addEventListener('blur', releaseInput);
 renderer.domElement.addEventListener('click', () => {
-  if (joined && !shopOpen) renderer.domElement.requestPointerLock?.();
+  if (joined && !shopOpen && !settingsOpen) renderer.domElement.requestPointerLock?.();
 });
 
 const RADIUS = .35;
@@ -701,7 +799,7 @@ function groundAt(position, feet) {
 }
 
 function update(dt) {
-  if (!joined || shopOpen || dead || roundOver) return;
+  if (!joined || shopOpen || settingsOpen || dead || roundOver) return;
   const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
   const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const move = new THREE.Vector3();

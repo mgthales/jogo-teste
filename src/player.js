@@ -10,6 +10,8 @@ function mat(color) {
 }
 
 const UNIFORMS = [0x3d6d8f, 0x8f4a3d, 0x5d7a3a, 0x7a5a8c, 0x9a7b35, 0x3c7f76];
+export const TEAM_COLORS = { A: 0x2f63b8, B: 0xd0702a };
+const TEAM_CSS = { A: '#6fa3ff', B: '#ffa861' };
 const SKIN = 0xc39a78;
 const PANTS = 0x4a4a3e;
 const VEST = 0x2c302b;
@@ -58,6 +60,7 @@ function arms(root, color, right, left, rightElbow, leftElbow) {
 export function createPlayerModel(id) {
   const uniform = UNIFORMS[[...id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % UNIFORMS.length];
   const root = new THREE.Group();
+  const uniformMaterial = mat(uniform);
   const legs = [leg(root, -.13), leg(root, .13)];
 
   part(root, .46, .16, .27, PANTS, 0, .93, 0);
@@ -77,7 +80,10 @@ export function createPlayerModel(id) {
   const rifleArms = arms(root, uniform, [.12, 1.23, -.31], [.08, 1.27, -.62], [.37, 1.2, -.04], [-.27, 1.19, -.34]);
   const pistolArms = arms(root, uniform, [.1, 1.33, -.47], [.02, 1.31, -.47], [.33, 1.27, -.22], [-.25, 1.25, -.22]);
 
-  root.userData = { playerId: id, legs, rifleArms, pistolArms, gun: null, weaponType: null, phase: 0, swing: 0 };
+  const uniformMeshes = [];
+  root.traverse((object) => { if (object.material === uniformMaterial) uniformMeshes.push(object); });
+  root.userData = { playerId: id, legs, rifleArms, pistolArms, gun: null, weaponType: null, phase: 0, swing: 0,
+    uniform, uniformMeshes, team: undefined, tag: null };
   setPlayerWeapon(root, 'pistol');
   return root;
 }
@@ -93,6 +99,56 @@ export function setPlayerWeapon(root, type) {
   data.gun = createWeaponProp(type);
   data.gun.position.set(.1, rifle ? 1.32 : 1.42, rifle ? -.35 : -.51);
   root.add(data.gun);
+}
+
+// Nome do jogador desenhado num sprite (só aparece sobre aliados)
+function nameTag(name, color) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.font = 'bold 30px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(0,0,0,.75)';
+  ctx.strokeText(name, 128, 26);
+  ctx.fillStyle = color;
+  ctx.fillText(name, 128, 26);
+  ctx.beginPath(); // setinha apontando para baixo
+  ctx.moveTo(116, 46);
+  ctx.lineTo(140, 46);
+  ctx.lineTo(128, 60);
+  ctx.fill();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true }));
+  sprite.scale.set(.3, .075, 1);
+  sprite.material.sizeAttenuation = false;
+  sprite.position.y = 2.3;
+  sprite.renderOrder = 10;
+  sprite.raycast = () => {}; // não intercepta tiros
+  return sprite;
+}
+
+// team: 'A', 'B' ou null (todos contra todos). friendly: mostra o nome em cima.
+export function setPlayerTeam(root, team, name, friendly) {
+  const data = root.userData;
+  if (data.team !== team) {
+    data.team = team;
+    const material = mat(team ? TEAM_COLORS[team] : data.uniform);
+    for (const mesh of data.uniformMeshes) mesh.material = material;
+    if (data.tag) {
+      root.remove(data.tag);
+      data.tag.material.map.dispose();
+      data.tag = null;
+    }
+    if (team) {
+      data.tag = nameTag(name, TEAM_CSS[team]);
+      root.add(data.tag);
+    }
+  }
+  if (data.tag) data.tag.visible = friendly;
 }
 
 // Aproxima o boneco da posição recebida do servidor e anima a caminhada
