@@ -32,3 +32,24 @@ canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;z-index:2}.
 #shop-message{min-height:22px;margin-top:14px;color:#e7bd65;font-size:13px}
 .shop-footer{border-top:1px solid #39464e;padding-top:12px;color:#89969d;font-size:11px}
 @media(max-width:650px){.shop-panel{padding:18px}.weapon-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.shop-header h2{font-size:23px}.shop-balance{font-size:19px}}
+
+/* Recarga, tiro na cabeça, tela de morte/round e placar */
+#headshot{position:absolute;left:50%;top:calc(50% - 56px);transform:translateX(-50%);color:#ff5a4f;font-weight:bold;letter-spacing:3px;font-size:13px;text-shadow:0 2px 4px #000;opacity:0;white-space:nowrap}
+#headshot.show{animation:fade 1s ease-out}
+@keyframes fade{0%,60%{opacity:1}100%{opacity:0}}
+#reload{display:none;position:absolute;left:50%;top:calc(50% + 40px);transform:translateX(-50%);width:160px;text-align:center;font-size:10px;letter-spacing:3px;text-shadow:0 1px 3px #000}
+#reload.show{display:block}
+#reload div{height:4px;margin-top:6px;background:rgba(0,0,0,.55)}
+#reload i{display:block;height:100%;width:0;background:#e4b34d}
+#screen{display:none;position:fixed;inset:0;z-index:3;pointer-events:none;flex-direction:column;align-items:center;padding-top:13vh;text-align:center;background:radial-gradient(ellipse at center,rgba(40,8,8,.35),rgba(5,5,8,.82));text-shadow:0 2px 8px #000}
+#screen.show{display:flex}
+#screen h2{margin:0 16px;font-size:36px;letter-spacing:4px;color:#e4b34d}
+#screen p{margin:12px 16px;font-size:16px}
+#screen small{color:#b7c0c6;letter-spacing:1px}
+#scoreboard{display:none;position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);z-index:4;pointer-events:none;width:min(460px,calc(100% - 32px));max-height:50vh;overflow:hidden;padding:18px 20px;background:rgba(10,15,19,.94);border:1px solid #46515a}
+#scoreboard.show{display:block}
+#scoreboard table{width:100%;margin-top:10px;border-collapse:collapse;font-size:14px}
+#scoreboard th{font-size:11px;color:#89969d;text-align:right;padding:6px;border-bottom:1px solid #39464e}
+#scoreboard td{text-align:right;padding:7px 6px}
+#scoreboard th:first-child,#scoreboard td:first-child{text-align:left}
+#scoreboard tr.me{color:#e7bd65;font-weight:bold}

@@ -7,11 +7,15 @@
 </head>
 <body>
   <div id="hud">
-    <div class="topbar"><span>CLASSIC FPS</span><span id="status">Conectando...</span><span id="money">$800</span><span id="players">JOGADORES: 1</span></div>
+    <div class="topbar"><span>CLASSIC FPS</span><span id="status">Conectando...</span><span id="round">ROUND 1</span><span id="money">$800</span><span id="players">JOGADORES: 1</span></div>
     <div class="crosshair"><i></i><b></b></div>
     <div class="bottom-left"><div id="health">100 HP</div><div id="weapon-name">PISTOLA</div><div id="ammo">12 / 48</div></div>
     <div id="feed"></div>
+    <div id="headshot">TIRO NA CABEÇA</div>
+    <div id="reload"><span>RECARREGANDO</span><div><i id="reload-fill"></i></div></div>
   </div>
+  <section id="screen"><h2 id="screen-title"></h2><p id="screen-detail"></p><small id="screen-count"></small></section>
+  <section id="scoreboard"><div class="eyebrow">PLACAR</div><table><thead><tr><th>Jogador</th><th>Abates</th><th>Mortes</th></tr></thead><tbody id="score-rows"></tbody></table></section>
   <section id="overlay">
     <div class="panel">
       <div class="eyebrow">MULTIPLAYER • PROTÓTIPO</div>
@@ -19,7 +23,7 @@
       <p>Entre na arena e teste o primeiro protótipo multiplayer.</p>
       <label>Seu apelido<input id="nickname" maxlength="16" value="Player" /></label>
       <button id="play">ENTRAR NA PARTIDA</button>
-      <small>WASD mover · Clique atirar · Botão direito mirar · B loja · ESC liberar mouse</small>
+      <small>WASD mover · Clique atirar · Botão direito mirar · B loja · TAB placar · ESC liberar mouse</small>
       <small class="muted">O servidor precisa estar rodando para outros jogadores entrarem.</small>
     </div>
   </section>

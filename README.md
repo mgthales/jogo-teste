@@ -27,12 +27,19 @@ O cliente usa WebSocket em `ws://<host>:3001`. Para jogar pela internet, hospede
 - Clique esquerdo: disparar (segure para rajada na AK-47 e M4A1)
 - Botão direito (segurar): mirar
 - B: loja de armas
+- TAB (segurar): placar
 - 1–4: trocar de arma
 - R: recarregar
 - Espaço: pular
 - ESC: liberar o mouse
 
+## Regras da partida
+- Round de 5 minutos ou até alguém fazer 10 abates. Depois de 8 segundos começa outro, com placar, dinheiro e armas zerados.
+- Quem morre renasce em 3 segundos, com a munição das armas completa.
+- Tiro na cabeça causa 2,5x o dano.
+- A recarga leva de 1,3 a 2,4 segundos, conforme a arma. Trocar de arma cancela.
+
 ## Estado atual / limitações
 - Arena simples com obstáculos, câmera em primeira pessoa, arma visual, HUD, munição e sincronização de jogadores.
 - O servidor recebe posições e eventos de tiro. A validação de acertos ainda é propositalmente simples: o cliente informa o alvo atingido. Isso é adequado apenas para protótipo local, não para partidas competitivas.
-- Próximas etapas recomendadas: hit detection no servidor, colisões reais, equipes, placar/rounds, interpolação de movimento, autenticação e proteção anti-cheat.
+- Próximas etapas recomendadas: hit detection no servidor, colisões validadas no servidor, equipes, interpolação de movimento, autenticação e proteção anti-cheat.

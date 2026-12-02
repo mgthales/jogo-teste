@@ -73,6 +73,11 @@ let bloom = 0; // dispersão acumulada pela rajada
 let recoilPitch = 0; // quanto a câmera subiu e ainda vai voltar
 let moving = false;
 let flashUntil = 0;
+let dead = false;
+let roundOver = false;
+let reloading = null; // { start, duration }
+let scoreboardPlayers = [];
+let screenTimer = null;
 let hitmarkerTimeout = null;
 
 const weaponInfo = {
@@ -151,6 +156,7 @@ function addRemote(player) {
   group.add(body);
   const head = new THREE.Mesh(new THREE.BoxGeometry(.42, .42, .42), mat(0xc39a78));
   head.position.y = 1.85;
+  head.userData.head = true;
   group.add(head);
   group.position.set(player.x, 0, player.z);
   scene.add(group);
@@ -172,6 +178,7 @@ function equipVisualWeapon(type) {
   weapon.add(model);
   model.userData.flash.visible = false;
   triggerHeld = false;
+  reloading = null;
   bloom = 0;
   kick = 0;
 }
@@ -201,7 +208,7 @@ function showShopMessage(message, ok) {
 }
 
 function openShop() {
-  if (!joined || shopOpen) return;
+  if (!joined || shopOpen || roundOver) return;
   shopOpen = true;
   releaseInput();
   document.querySelector('#shop').classList.remove('shop-hidden');
@@ -225,6 +232,52 @@ function showHitmarker(killed) {
   crosshair.classList.add('hit');
   if (killed) crosshair.classList.add('kill');
   hitmarkerTimeout = setTimeout(() => crosshair.classList.remove('hit', 'kill'), killed ? 320 : 180);
+}
+
+function showHeadshot() {
+  const label = document.querySelector('#headshot');
+  label.classList.remove('show');
+  void label.offsetWidth;
+  label.classList.add('show');
+}
+
+function showScreen(title, detail, countdownLabel, duration) {
+  clearInterval(screenTimer);
+  document.querySelector('#screen-title').textContent = title;
+  document.querySelector('#screen-detail').textContent = detail;
+  const end = performance.now() + duration;
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((end - performance.now()) / 1000));
+    document.querySelector('#screen-count').textContent = `${countdownLabel} ${left}s`;
+  };
+  tick();
+  screenTimer = setInterval(tick, 200);
+  document.querySelector('#screen').classList.add('show');
+}
+
+function hideScreen() {
+  clearInterval(screenTimer);
+  document.querySelector('#screen').classList.remove('show');
+}
+
+function setScoreboard(visible) {
+  document.querySelector('#scoreboard').classList.toggle('show', visible);
+  renderScoreboard();
+}
+
+function renderScoreboard() {
+  const ranking = [...scoreboardPlayers].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+  const rows = ranking.map((player) => {
+    const row = document.createElement('tr');
+    if (player.id === myId) row.className = 'me';
+    for (const value of [player.name, player.kills, player.deaths]) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.appendChild(cell);
+    }
+    return row;
+  });
+  document.querySelector('#score-rows').replaceChildren(...rows);
 }
 
 function connect() {
@@ -256,10 +309,16 @@ function connect() {
         if (object) {
           object.position.set(player.x, 0, player.z);
           object.rotation.y = player.yaw || 0;
+          object.visible = !player.dead;
         }
       });
       for (const id of remotePlayers.keys()) if (!alive.has(id)) removeRemote(id);
-      document.querySelector('#players').textContent = `JOGADORES: ${msg.players.length + 1}`;
+      document.querySelector('#players').textContent = `JOGADORES: ${msg.players.length}`;
+      scoreboardPlayers = msg.players;
+      const seconds = Math.ceil(msg.timeLeft / 1000);
+      document.querySelector('#round').textContent =
+        `ROUND ${msg.round} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · META ${msg.killLimit}`;
+      renderScoreboard();
     }
     if (msg.type === 'hit' && msg.target === myId) {
       health = Math.max(0, Number(msg.health) || 0);
@@ -278,11 +337,43 @@ function connect() {
       camera.position.set(msg.x, 1.7, msg.z);
       velocityY = 0;
       onGround = true;
+      dead = false;
+      reloading = null;
       health = 100;
       document.querySelector('#health').textContent = `${health} HP`;
+      if (!roundOver) hideScreen();
+    }
+    if (msg.type === 'death') {
+      dead = true;
+      reloading = null;
+      health = 0;
+      document.querySelector('#health').textContent = '0 HP';
+      releaseInput();
+      const gun = weaponInfo[msg.weapon]?.name || msg.weapon;
+      showScreen('VOCÊ MORREU', `${msg.killer} · ${gun}${msg.headshot ? ' · TIRO NA CABEÇA' : ''}`, 'Renascendo em', msg.respawnIn);
+    }
+    if (msg.type === 'roundEnd') {
+      roundOver = true;
+      reloading = null;
+      closeShop();
+      releaseInput();
+      showScreen(`FIM DO ROUND ${msg.round}`, msg.winner ? `Vencedor: ${msg.winner}` : 'Empate', 'Próximo round em', msg.nextIn);
+      setScoreboard(true);
+    }
+    if (msg.type === 'roundStart') {
+      roundOver = false;
+      hideScreen();
+      setScoreboard(false);
+    }
+    if (msg.type === 'reloading') {
+      reloading = { start: performance.now(), duration: msg.duration };
+      playReloadSound();
     }
     if (msg.type === 'purchase') showShopMessage(msg.message, msg.ok);
-    if (msg.type === 'hitConfirm') showHitmarker(!!msg.killed);
+    if (msg.type === 'hitConfirm') {
+      showHitmarker(!!msg.killed);
+      if (msg.headshot) showHeadshot();
+    }
     if (msg.type === 'feed') {
       const feed = document.querySelector('#feed');
       feed.textContent = msg.text;
@@ -328,6 +419,11 @@ function applyLook() {
 }
 
 document.addEventListener('keydown', (event) => {
+  if (event.code === 'Tab' && joined) {
+    event.preventDefault();
+    setScoreboard(true);
+    return;
+  }
   if (event.code === 'KeyB' && !event.repeat) {
     if (shopOpen) closeShop();
     else openShop();
@@ -350,29 +446,30 @@ document.addEventListener('keydown', (event) => {
 });
 document.addEventListener('keyup', (event) => {
   keys[event.code] = false;
+  if (event.code === 'Tab' && !roundOver) setScoreboard(false);
 });
 
 function reload() {
   const capacity = weaponInfo[currentWeapon]?.magazine || 0;
-  if (ammo >= capacity || reserve <= 0) return;
-  playReloadSound();
-  send({ type: 'reload' });
+  if (dead || roundOver || reloading || ammo >= capacity || reserve <= 0) return;
+  send({ type: 'reload' }); // o servidor responde com a duração
 }
 
 function releaseInput() {
   triggerHeld = false;
   aimHeld = false;
   for (const code of Object.keys(keys)) keys[code] = false;
+  if (!roundOver) setScoreboard(false);
 }
 
 function canAct() {
-  return joined && !shopOpen && document.pointerLockElement === renderer.domElement;
+  return joined && !shopOpen && !dead && !roundOver && document.pointerLockElement === renderer.domElement;
 }
 
 function shoot() {
   const info = weaponInfo[currentWeapon];
   const now = performance.now();
-  if (now - lastShot < info.fireDelay) return;
+  if (reloading || now - lastShot < info.fireDelay) return;
   if (ammo <= 0) {
     triggerHeld = false;
     playEmptySound();
@@ -390,8 +487,10 @@ function shoot() {
   const radius = Math.random() * spread;
   camera.updateMatrixWorld();
   raycaster.setFromCamera(new THREE.Vector2(Math.cos(angle) * radius / camera.aspect, Math.sin(angle) * radius), camera);
-  const hits = raycaster.intersectObjects([...solids, ...remotePlayers.values()], true);
+  const targets = [...remotePlayers.values()].filter((object) => object.visible);
+  const hits = raycaster.intersectObjects([...solids, ...targets], true);
   let targetId = null;
+  const headshot = !!hits[0]?.object.userData.head;
   if (hits.length) {
     const group = hits[0].object.parent;
     for (const [id, object] of remotePlayers) {
@@ -401,7 +500,7 @@ function shoot() {
       }
     }
   }
-  send({ type: 'shoot', target: targetId });
+  send({ type: 'shoot', target: targetId, headshot: targetId !== null && headshot });
 
   const climb = info.recoil * (1 - aim * .4);
   pitch += climb;
@@ -421,7 +520,7 @@ function currentSpread() {
 
 function updateWeapon(dt) {
   const info = weaponInfo[currentWeapon];
-  aim += ((aimHeld && !shopOpen ? 1 : 0) - aim) * Math.min(1, dt * 14);
+  aim += ((aimHeld && !shopOpen && !reloading ? 1 : 0) - aim) * Math.min(1, dt * 14);
   kick *= Math.exp(-dt * 16);
   bloom *= Math.exp(-dt * 7);
   const recover = recoilPitch * Math.min(1, dt * 8);
@@ -446,6 +545,20 @@ function updateWeapon(dt) {
     THREE.MathUtils.lerp(hip[2], sights[2], aim) + push
   );
   model.rotation.set((.03 + kick * .07) * (1 - aim), .24 * (1 - aim), 0);
+
+  // Recarga: a arma abaixa e gira, depois volta
+  const progress = reloading ? Math.min(1, (performance.now() - reloading.start) / reloading.duration) : 0;
+  if (reloading) {
+    const lowered = Math.max(0, Math.min(1, progress * 5, (1 - progress) * 5));
+    const shake = Math.sin(progress * Math.PI * 6) * .012 * lowered;
+    model.position.y -= .07 * lowered - shake;
+    model.rotation.x -= .35 * lowered;
+    model.rotation.z = .6 * lowered;
+    if (progress >= 1) reloading = null;
+  }
+  document.querySelector('#reload').classList.toggle('show', !!reloading);
+  document.querySelector('#reload-fill').style.width = `${progress * 100}%`;
+  weapon.visible = !dead;
   flash.visible = performance.now() < flashUntil;
   if (flash.visible) flash.rotation.z = Math.random() * Math.PI;
 
@@ -491,7 +604,7 @@ function collide(position) {
 }
 
 function update(dt) {
-  if (!joined || shopOpen) return;
+  if (!joined || shopOpen || dead || roundOver) return;
   const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
   const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const move = new THREE.Vector3();
