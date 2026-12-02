@@ -53,3 +53,4 @@ canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;z-index:2}.
 #scoreboard td{text-align:right;padding:7px 6px}
 #scoreboard th:first-child,#scoreboard td:first-child{text-align:left}
 #scoreboard tr.me{color:#e7bd65;font-weight:bold}
+.bot-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.panel select{display:block;width:100%;margin-top:8px;background:#090d10;border:1px solid #4a555d;padding:11px;color:white;font-size:15px;outline:none}

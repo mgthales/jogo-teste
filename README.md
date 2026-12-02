@@ -39,10 +39,16 @@ O cliente usa WebSocket em `ws://<host>:3001`. Para jogar pela internet, hospede
 - Tiro na cabeça causa 2,5x o dano.
 - A recarga leva de 1,3 a 2,4 segundos, conforme a arma. Trocar de arma cancela.
 
+## Bots
+Na tela inicial escolha quantos bots (0 a 7) e a dificuldade (fácil, normal, difícil). A escolha vale para a partida inteira: quem entra com outra configuração troca os bots de todo mundo. Quando o último jogador sai, os bots saem também.
+
+Os bots rodam no servidor (`server/bots.js`): andam pelo mapa por uma grade de navegação, perseguem quem viram, investigam tiros ouvidos, viram para quem atirou neles e compram armas com o dinheiro dos abates. Eles atiram pelo mesmo cálculo dos jogadores, então paredes e caixas protegem de verdade.
+
 ## Mapa
 O layout fica em `src/mapdata.js`. Caixas e muretas baixas podem ser escaladas pulando.
 
 ## Estado atual / limitações
 - Arena com corredores, contêineres e caixas, bonecos animados, câmera em primeira pessoa, arma visual, HUD, munição e sincronização de jogadores.
-- O servidor recebe posições e eventos de tiro. A validação de acertos ainda é propositalmente simples: o cliente informa o alvo atingido. Isso é adequado apenas para protótipo local, não para partidas competitivas.
-- Próximas etapas recomendadas: hit detection no servidor, colisões validadas no servidor, equipes, interpolação de movimento, autenticação e proteção anti-cheat.
+- Acertos são validados no servidor (`server/world.js`): o cliente manda só a direção do tiro, e o servidor traça o raio a partir da posição do atirador, contra paredes, blocos e as caixas de acerto (corpo e cabeça). Para compensar a latência, o servidor confere o tiro contra onde os alvos estavam um pouco no passado (meia ida e volta da rede + 90 ms, no máximo 300 ms).
+- Ainda confiamos no cliente para a posição (só há limite de área) e para a direção da mira, então speed hack e aimbot continuam possíveis.
+- Próximas etapas recomendadas: movimento validado no servidor, equipes, autenticação.

@@ -114,6 +114,14 @@ function playGunshot(type) {
   playSound(type, { playbackRate: variation });
 }
 
+// Tiro de outro jogador ou bot: mais baixo quanto mais longe
+function playRemoteShot({ weapon: type, x, z }) {
+  if (!soundUrls[type]) return;
+  const distance = Math.hypot(x - camera.position.x, z - camera.position.z);
+  const volume = Math.max(.06, .7 * (1 - distance / 50));
+  playSound(type, { volume, playbackRate: .97 + Math.random() * .06 });
+}
+
 function playReloadSound() {
   playSound('reload', { volume: .68 });
 }
@@ -260,7 +268,9 @@ function connect() {
     document.querySelector('#status').textContent = 'ONLINE';
     socket.send(JSON.stringify({
       type: 'join',
-      name: document.querySelector('#nickname').value.trim() || 'Player'
+      name: document.querySelector('#nickname').value.trim() || 'Player',
+      bots: Number(document.querySelector('#bots').value),
+      difficulty: document.querySelector('#difficulty').value
     }));
   };
   socket.onclose = () => {
@@ -346,6 +356,8 @@ function connect() {
       reloading = { start: performance.now(), duration: msg.duration };
       playReloadSound();
     }
+    if (msg.type === 'ping') send({ type: 'pong', t: msg.t });
+    if (msg.type === 'shot') playRemoteShot(msg);
     if (msg.type === 'purchase') showShopMessage(msg.message, msg.ok);
     if (msg.type === 'hitConfirm') {
       showHitmarker(!!msg.killed);
@@ -464,19 +476,9 @@ function shoot() {
   const radius = Math.random() * spread;
   camera.updateMatrixWorld();
   raycaster.setFromCamera(new THREE.Vector2(Math.cos(angle) * radius / camera.aspect, Math.sin(angle) * radius), camera);
-  const targets = [...remotePlayers.values()].filter((object) => object.visible);
-  const hits = raycaster.intersectObjects([...solids, ...targets], true);
-  // Primeiro objeto visível na linha do tiro: parede ou parte de um boneco
-  const hit = hits.find(({ object }) => {
-    for (let node = object; node; node = node.parent) if (!node.visible) return false;
-    return true;
-  });
-  let targetId = null;
-  for (let node = hit?.object; node; node = node.parent) {
-    if (node.userData.playerId) targetId = node.userData.playerId;
-  }
-  const headshot = !!hit?.object.userData.head;
-  send({ type: 'shoot', target: targetId, headshot: targetId !== null && headshot });
+  // Quem foi atingido é decidido pelo servidor; aqui só vai a direção do tiro
+  const { direction } = raycaster.ray;
+  send({ type: 'shoot', dx: direction.x, dy: direction.y, dz: direction.z });
 
   const climb = info.recoil * (1 - aim * .4);
   pitch += climb;
