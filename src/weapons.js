@@ -63,21 +63,33 @@ function arm(group, from, to) {
   const b = new THREE.Vector3(...to);
   const length = a.distanceTo(b);
   const sleeve = add(group, new THREE.CylinderGeometry(.038, .058, length, 8), SLEEVE);
+  sleeve.userData.hand = true;
   sleeve.position.copy(a).add(b).multiplyScalar(.5);
   sleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
 }
 
+// Marca como mão tudo o que for criado, para poder remover da arma dos bonecos
+function hand(group, build) {
+  const first = group.children.length;
+  build();
+  for (const mesh of group.children.slice(first)) mesh.userData.hand = true;
+}
+
 function rightHand(group, u, y, width) {
-  profile(group, [[u - .055, y + .025], [u + .03, y + .02], [u + .012, y - .075], [u - .075, y - .065]], width + .035, GLOVE);
-  block(group, u + .05, y + .045, .075, .022, .022, GLOVE, width / 2 + .006); // indicador
-  arm(group, [.12, y - .24, -(u - .3)], [.01, y - .045, -(u - .05)]);
+  hand(group, () => {
+    profile(group, [[u - .055, y + .025], [u + .03, y + .02], [u + .012, y - .075], [u - .075, y - .065]], width + .035, GLOVE);
+    block(group, u + .05, y + .045, .075, .022, .022, GLOVE, width / 2 + .006); // indicador
+    arm(group, [.12, y - .24, -(u - .3)], [.01, y - .045, -(u - .05)]);
+  });
 }
 
 function leftHand(group, u, y, width) {
-  block(group, u, y - .022, .1, .035, width + .035, GLOVE);
-  for (let i = 0; i < 4; i++) block(group, u - .036 + i * .024, y + .012, .019, .055, .022, GLOVE, width / 2 + .014);
-  block(group, u, y + .015, .06, .026, .022, GLOVE, -width / 2 - .014); // polegar
-  arm(group, [-.3, y - .25, -(u - .27)], [-.025, y - .035, -(u - .02)]);
+  hand(group, () => {
+    block(group, u, y - .022, .1, .035, width + .035, GLOVE);
+    for (let i = 0; i < 4; i++) block(group, u - .036 + i * .024, y + .012, .019, .055, .022, GLOVE, width / 2 + .014);
+    block(group, u, y + .015, .06, .026, .022, GLOVE, -width / 2 - .014); // polegar
+    arm(group, [-.3, y - .25, -(u - .27)], [-.025, y - .035, -(u - .02)]);
+  });
 }
 
 function pistol() {
@@ -196,6 +208,7 @@ function m4a1() {
 }
 
 const builders = { pistol, deagle, ak47, m4a1 };
+const props = new Map();
 const poses = {
   pistol: [.21, -.17, -.6],
   deagle: [.22, -.175, -.64],
@@ -239,4 +252,17 @@ export function createWeaponModel(type) {
     cache.set(key, model);
   }
   return cache.get(key);
+}
+
+// Arma sem as mãos, para a mão dos bonecos. Não intercepta tiros.
+export function createWeaponProp(type) {
+  const key = builders[type] ? type : 'pistol';
+  if (!props.has(key)) {
+    const model = builders[key]();
+    for (const mesh of [...model.children]) if (mesh.userData.hand) model.remove(mesh);
+    props.set(key, model);
+  }
+  const copy = props.get(key).clone();
+  copy.traverse((object) => { object.raycast = () => {}; });
+  return copy;
 }

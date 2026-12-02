@@ -4,6 +4,7 @@ import { WebSocketServer } from 'ws';
 import { randomUUID } from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { SPAWNS } from './src/mapdata.js';
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const app=express();
@@ -24,8 +25,15 @@ const ROUND_MS=Number(process.env.ROUND_MS||5*60*1000);
 const INTERMISSION_MS=Number(process.env.INTERMISSION_MS||8000);
 const round={number:1,endsAt:Date.now()+ROUND_MS,over:null};
 
-const BLOCKS=[[-9,-9],[9,-9],[-9,9],[9,9],[0,0],[-16,0],[16,0]];
-function spawnPoint(){let x,z;do{x=Math.random()*12-6;z=Math.random()*12-6;}while(BLOCKS.some(([bx,bz])=>Math.abs(x-bx)<2.2&&Math.abs(z-bz)<2.2));return{x,z};}
+// Sorteia entre os três pontos de renascimento mais distantes dos inimigos vivos
+function spawnPoint(self){
+  const enemies=[...players.values()].filter(p=>p!==self&&!p.dead);
+  const ranked=SPAWNS.map(([x,z])=>({x,z,y:0,safety:Math.min(99,...enemies.map(p=>Math.hypot(p.x-x,p.z-z)))+Math.random()}))
+    .sort((a,b)=>b.safety-a.safety);
+  const pool=enemies.length?ranked.slice(0,3):ranked;
+  const {x,y,z}=pool[Math.floor(Math.random()*pool.length)];
+  return{x,y,z};
+}
 
 app.use(express.static(path.join(__dirname,'dist')));
 app.get('/health',(req,res)=>res.json({ok:true,players:players.size}));
@@ -46,7 +54,7 @@ function startReload(p){
 function respawn(p){
   clearTimeout(p.respawnTimer);cancelReload(p);
   for(const key of p.ownedWeapons)p.weaponAmmo[key]={ammo:WEAPONS[key].magazine,reserve:WEAPONS[key].reserve};
-  Object.assign(p,spawnPoint(),{health:100,dead:false});
+  Object.assign(p,spawnPoint(p),{health:100,dead:false});
   send(p.ws,{type:'respawn',x:p.x,z:p.z});sendEconomy(p);
 }
 function resetPlayer(p){
@@ -82,12 +90,13 @@ wss.on('connection',ws=>{
     let msg;try{msg=JSON.parse(raw.toString());}catch{return;}
     if(msg.type==='join'){
       const name=String(msg.name||'Player').slice(0,16).replace(/[<>]/g,'');
-      const existing=[...players.values()].map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,yaw:p.yaw}));
+      const existing=[...players.values()].map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,z:p.z,yaw:p.yaw}));
       const player={id,name,...spawnPoint(),yaw:0,health:100,ws,money:800,currentWeapon:'pistol',ownedWeapons:new Set(['pistol']),weaponAmmo:{pistol:{ammo:12,reserve:48}},lastShot:0,kills:0,deaths:0,dead:false,reloadTimer:null,respawnTimer:null};
       if(players.has(id))return;
       if(players.size===0&&!round.over)round.endsAt=Date.now()+ROUND_MS;
       players.set(id,player);
       send(ws,{type:'init',id,players:existing});
+      send(ws,{type:'respawn',x:player.x,z:player.z});
       sendEconomy(player);
       if(round.over)send(ws,{...round.over,nextIn:round.over.nextAt-Date.now()});
       broadcast({type:'feed',text:`${name} entrou na partida.`},ws);
@@ -97,6 +106,7 @@ wss.on('connection',ws=>{
       // Basic server-side bounds validation. Production games need stronger anti-cheat.
       p.x=Math.max(-21,Math.min(21,Number(msg.x)||0));
       p.z=Math.max(-21,Math.min(21,Number(msg.z)||0));
+      p.y=Math.max(0,Math.min(5,Number(msg.y)||0));
       p.yaw=Number(msg.yaw)||0;
     }
     if(msg.type==='buy'){
@@ -139,7 +149,7 @@ wss.on('connection',ws=>{
 
 setInterval(()=>{
   if(!round.over&&players.size&&Date.now()>=round.endsAt)endRound();
-  const state=[...players.values()].map(({id,name,x,z,yaw,health,kills,deaths,dead})=>({id,name,x,z,yaw,health,kills,deaths,dead}));
+  const state=[...players.values()].map(({id,name,x,y,z,yaw,health,kills,deaths,dead,currentWeapon})=>({id,name,x,y,z,yaw,health,kills,deaths,dead,weapon:currentWeapon}));
   broadcast({type:'state',players:state,round:round.number,timeLeft:round.over?0:Math.max(0,round.endsAt-Date.now()),killLimit:KILL_LIMIT});
 },50);
 

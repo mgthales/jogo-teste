@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { createWeaponModel } from './weapons.js';
+import { buildMap } from './map.js';
+import { animatePlayer, createPlayerModel, setPlayerWeapon } from './player.js';
 import '../style.css';
 
 const scene = new THREE.Scene();
@@ -19,36 +21,13 @@ sun.position.set(-8, 15, 6);
 scene.add(sun);
 
 const solids = []; // paredes e blocos: barram tiros e movimento
-const mat = (color) => new THREE.MeshLambertMaterial({ color });
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), mat(0x77796f));
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -0.06;
-scene.add(floor);
-
-function box(x, y, z, sx, sy, sz, color) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat(color));
-  mesh.position.set(x, y, z);
-  scene.add(mesh);
-  if (sy > 1) solids.push(mesh);
-  return mesh;
-}
-
-box(0, 2, -22, 46, 4, 1, 0x77756a);
-box(0, 2, 22, 46, 4, 1, 0x77756a);
-box(-23, 2, 0, 1, 4, 44, 0x77756a);
-box(23, 2, 0, 1, 4, 44, 0x77756a);
-for (const [x, z] of [[-9,-9],[9,-9],[-9,9],[9,9],[0,0],[-16,0],[16,0]]) {
-  box(x, 1.1, z, 3.2, 2.2, 3.2, 0x777d78);
-}
-for (let i = -18; i <= 18; i += 6) box(i, 0.04, 0, 0.12, 0.02, 40, 0x8d8d80);
+buildMap(scene, solids);
 
 const weapon = new THREE.Group();
 camera.add(weapon);
 scene.add(camera);
 
 const remotePlayers = new Map();
-const playerGeo = new THREE.BoxGeometry(.7, 1.6, .7);
-const playerMat = new THREE.MeshLambertMaterial({ color: 0x397aa0 });
 
 let socket;
 let myId = null;
@@ -150,17 +129,11 @@ function send(data) {
 
 function addRemote(player) {
   if (player.id === myId || remotePlayers.has(player.id)) return;
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(playerGeo, playerMat.clone());
-  body.position.y = .8;
-  group.add(body);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(.42, .42, .42), mat(0xc39a78));
-  head.position.y = 1.85;
-  head.userData.head = true;
-  group.add(head);
-  group.position.set(player.x, 0, player.z);
-  scene.add(group);
-  remotePlayers.set(player.id, group);
+  const model = createPlayerModel(player.id);
+  model.position.set(player.x, player.y || 0, player.z);
+  model.userData.target = { x: player.x, y: player.y || 0, z: player.z, yaw: player.yaw || 0 };
+  scene.add(model);
+  remotePlayers.set(player.id, model);
 }
 
 function removeRemote(id) {
@@ -307,8 +280,8 @@ function connect() {
         addRemote(player);
         const object = remotePlayers.get(player.id);
         if (object) {
-          object.position.set(player.x, 0, player.z);
-          object.rotation.y = player.yaw || 0;
+          object.userData.target = { x: player.x, y: player.y || 0, z: player.z, yaw: player.yaw || 0 };
+          setPlayerWeapon(object, player.weapon || 'pistol');
           object.visible = !player.dead;
         }
       });
@@ -335,6 +308,10 @@ function connect() {
     }
     if (msg.type === 'respawn') {
       camera.position.set(msg.x, 1.7, msg.z);
+      yaw = Math.atan2(msg.x, msg.z); // renasce olhando para o centro
+      pitch = 0;
+      recoilPitch = 0;
+      applyLook();
       velocityY = 0;
       onGround = true;
       dead = false;
@@ -489,17 +466,16 @@ function shoot() {
   raycaster.setFromCamera(new THREE.Vector2(Math.cos(angle) * radius / camera.aspect, Math.sin(angle) * radius), camera);
   const targets = [...remotePlayers.values()].filter((object) => object.visible);
   const hits = raycaster.intersectObjects([...solids, ...targets], true);
+  // Primeiro objeto visível na linha do tiro: parede ou parte de um boneco
+  const hit = hits.find(({ object }) => {
+    for (let node = object; node; node = node.parent) if (!node.visible) return false;
+    return true;
+  });
   let targetId = null;
-  const headshot = !!hits[0]?.object.userData.head;
-  if (hits.length) {
-    const group = hits[0].object.parent;
-    for (const [id, object] of remotePlayers) {
-      if (object === group) {
-        targetId = id;
-        break;
-      }
-    }
+  for (let node = hit?.object; node; node = node.parent) {
+    if (node.userData.playerId) targetId = node.userData.playerId;
   }
+  const headshot = !!hit?.object.userData.head;
   send({ type: 'shoot', target: targetId, headshot: targetId !== null && headshot });
 
   const climb = info.recoil * (1 - aim * .4);
@@ -588,19 +564,37 @@ renderer.domElement.addEventListener('click', () => {
   if (joined && !shopOpen) renderer.domElement.requestPointerLock?.();
 });
 
-// Empurra o jogador para fora de paredes e blocos
+const RADIUS = .35;
+const STEP = .15; // desnível que se vence sem pular
+const EYE = 1.7;
+
+function overlap(solid, position) {
+  const { width, depth, height } = solid.geometry.parameters;
+  const dx = position.x - solid.position.x;
+  const dz = position.z - solid.position.z;
+  const x = width / 2 + RADIUS - Math.abs(dx);
+  const z = depth / 2 + RADIUS - Math.abs(dz);
+  return x > 0 && z > 0 ? { x, z, dx, dz, top: solid.position.y + height / 2 } : null;
+}
+
+// Empurra o jogador para fora de paredes e blocos mais altos que os pés
 function collide(position) {
-  const radius = .35;
   for (const solid of solids) {
-    const { width, depth } = solid.geometry.parameters;
-    const dx = position.x - solid.position.x;
-    const dz = position.z - solid.position.z;
-    const overlapX = width / 2 + radius - Math.abs(dx);
-    const overlapZ = depth / 2 + radius - Math.abs(dz);
-    if (overlapX <= 0 || overlapZ <= 0) continue;
-    if (overlapX < overlapZ) position.x += Math.sign(dx || 1) * overlapX;
-    else position.z += Math.sign(dz || 1) * overlapZ;
+    const o = overlap(solid, position);
+    if (!o || position.y - EYE >= o.top - STEP) continue;
+    if (o.x < o.z) position.x += Math.sign(o.dx || 1) * o.x;
+    else position.z += Math.sign(o.dz || 1) * o.z;
   }
+}
+
+// Altura do chão ou do topo de bloco sob os pés
+function groundAt(position, feet) {
+  let ground = 0;
+  for (const solid of solids) {
+    const o = overlap(solid, position);
+    if (o && o.top <= feet + STEP) ground = Math.max(ground, o.top);
+  }
+  return ground;
 }
 
 function update(dt) {
@@ -615,19 +609,21 @@ function update(dt) {
   moving = move.lengthSq() > 0;
   if (moving) move.normalize().multiplyScalar((6 - aim * 2.8) * dt);
   camera.position.add(move);
-  velocityY -= 14 * dt;
-  camera.position.y += velocityY * dt;
-  if (camera.position.y < 1.7) {
-    camera.position.y = 1.7;
-    velocityY = 0;
-    onGround = true;
-  }
   camera.position.x = THREE.MathUtils.clamp(camera.position.x, -21, 21);
   camera.position.z = THREE.MathUtils.clamp(camera.position.z, -21, 21);
   collide(camera.position);
+  const feet = camera.position.y - EYE;
+  const ground = groundAt(camera.position, feet);
+  velocityY -= 14 * dt;
+  camera.position.y += velocityY * dt;
+  onGround = camera.position.y - EYE <= ground;
+  if (onGround) {
+    camera.position.y = ground + EYE;
+    velocityY = 0;
+  }
   weapon.position.y = Math.sin(clock.elapsedTime * 10) * (moving ? .012 * (1 - aim * .85) : 0);
   if (triggerHeld && weaponInfo[currentWeapon].auto && canAct()) shoot();
-  send({ type: 'move', x: camera.position.x, z: camera.position.z, yaw });
+  send({ type: 'move', x: camera.position.x, y: camera.position.y - EYE, z: camera.position.z, yaw });
 }
 
 function animate() {
@@ -635,6 +631,7 @@ function animate() {
   const dt = Math.min(clock.getDelta(), .05);
   update(dt);
   updateWeapon(dt);
+  for (const model of remotePlayers.values()) animatePlayer(model, model.userData.target, dt);
   renderer.render(scene, camera);
 }
 equipVisualWeapon('pistol');

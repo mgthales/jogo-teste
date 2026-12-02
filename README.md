@@ -39,7 +39,10 @@ O cliente usa WebSocket em `ws://<host>:3001`. Para jogar pela internet, hospede
 - Tiro na cabeça causa 2,5x o dano.
 - A recarga leva de 1,3 a 2,4 segundos, conforme a arma. Trocar de arma cancela.
 
+## Mapa
+O layout fica em `src/mapdata.js`. Caixas e muretas baixas podem ser escaladas pulando.
+
 ## Estado atual / limitações
-- Arena simples com obstáculos, câmera em primeira pessoa, arma visual, HUD, munição e sincronização de jogadores.
+- Arena com corredores, contêineres e caixas, bonecos animados, câmera em primeira pessoa, arma visual, HUD, munição e sincronização de jogadores.
 - O servidor recebe posições e eventos de tiro. A validação de acertos ainda é propositalmente simples: o cliente informa o alvo atingido. Isso é adequado apenas para protótipo local, não para partidas competitivas.
 - Próximas etapas recomendadas: hit detection no servidor, colisões validadas no servidor, equipes, interpolação de movimento, autenticação e proteção anti-cheat.
