@@ -349,7 +349,7 @@ function updateTeamScore(teamKills, limit) {
 
 function connect() {
   const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
-  socket = new WebSocket(`${protocol}://${location.hostname}:3001`);
+  socket = new WebSocket(`${protocol}://${location.host}`);
   socket.onopen = () => {
     document.querySelector('#status').textContent = 'ONLINE';
     socket.send(JSON.stringify({
