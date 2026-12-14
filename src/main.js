@@ -66,7 +66,7 @@ let ammo = 12;
 let reserve = 48;
 let money = 800;
 let currentWeapon = 'pistol';
-let ownedWeapons = ['pistol'];
+let ownedWeapons = ['knife', 'pistol'];
 let shopOpen = false;
 let settingsOpen = false;
 let pauseOpen = false;
@@ -109,12 +109,13 @@ let screenTimer = null;
 let hitmarkerTimeout = null;
 
 const weaponInfo = {
+  knife: { name: 'FACA', fireDelay: 520, magazine: 0, auto: false, aimFov: 75, recoil: 0, spread: 0 },
   pistol: { name: 'PISTOLA', fireDelay: 250, magazine: 12, auto: false, aimFov: 60, recoil: .014, spread: .012 },
   deagle: { name: 'DESERT EAGLE', fireDelay: 450, magazine: 7, auto: false, aimFov: 58, recoil: .045, spread: .014 },
   ak47: { name: 'AK-47', fireDelay: 105, magazine: 30, auto: true, aimFov: 48, recoil: .017, spread: .018 },
   m4a1: { name: 'M4A1', fireDelay: 85, magazine: 30, auto: true, aimFov: 45, recoil: .011, spread: .015 }
 };
-const weaponPrices = { pistol: 0, deagle: 700, ak47: 2700, m4a1: 3100 };
+const weaponPrices = { knife: 0, pistol: 0, deagle: 700, ak47: 2700, m4a1: 3100 };
 const keys = {};
 const clock = new THREE.Clock();
 
@@ -216,7 +217,7 @@ function equipVisualWeapon(type) {
 function updateEconomyHud() {
   document.querySelector('#money').textContent = '$' + money.toLocaleString('pt-BR');
   document.querySelector('#shop-balance').textContent = '$' + money.toLocaleString('pt-BR');
-  document.querySelector('#ammo').textContent = `${ammo} / ${reserve}`;
+  document.querySelector('#ammo').textContent = currentWeapon === 'knife' ? 'CORPO A CORPO' : `${ammo} / ${reserve}`;
   document.querySelector('#weapon-name').textContent = weaponInfo[currentWeapon]?.name || currentWeapon.toUpperCase();
   equipVisualWeapon(currentWeapon);
 }
@@ -597,7 +598,9 @@ document.addEventListener('keydown', (event) => {
     velocityY = 5.5;
     onGround = false;
   }
-  const slots = { Digit1: 'pistol', Digit2: 'deagle', Digit3: 'ak47', Digit4: 'm4a1' };
+  const primary = ['m4a1', 'ak47'].find((key) => ownedWeapons.includes(key));
+  const secondary = ownedWeapons.includes('deagle') ? 'deagle' : 'pistol';
+  const slots = { Digit1: primary, Digit2: secondary, Digit3: 'knife' };
   if (slots[event.code] && ownedWeapons.includes(slots[event.code])) {
     send({ type: 'switchWeapon', weapon: slots[event.code] });
   }
@@ -626,6 +629,14 @@ function canAct() {
 }
 
 function shoot() {
+  if (currentWeapon === 'knife') {
+    const now = performance.now();
+    if (now - lastShot < weaponInfo.knife.fireDelay) return;
+    lastShot = now;
+    send({ type: 'melee' });
+    kick = 1;
+    return;
+  }
   const info = weaponInfo[currentWeapon];
   const now = performance.now();
   if (reloading || now - lastShot < info.fireDelay) return;
