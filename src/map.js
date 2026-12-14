@@ -159,6 +159,7 @@ export function buildMap(scene, solids, key) {
   group = new THREE.Group();
   solids.length = 0;
   const { blocks, sky, ground: groundColor } = MAPS[key];
+  const mapWalls = MAPS[key].walls ?? WALLS;
   scene.background.set(sky);
   scene.fog.color.set(sky);
 
@@ -168,7 +169,7 @@ export function buildMap(scene, solids, key) {
   floor.rotation.x = -Math.PI / 2;
   group.add(floor);
 
-  for (const [type, x, z, w, d, h, base = 0] of [...WALLS, ...blocks]) {
+  for (const [type, x, z, w, d, h, base = 0] of [...mapWalls, ...blocks]) {
     const geometry = new THREE.BoxGeometry(w, h, d);
     const size = styles[type][2];
     if (size) tile(geometry, w, h, d, size);

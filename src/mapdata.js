@@ -117,30 +117,41 @@ oasisX('crate', 3.2, -17, 1.5, 1.5, 1.2);
 oasisX('sandbag', 9.8, -10.2, 2.8, .65, 1.05);
 
 // Meio do mapa: praça aberta, muro baixo e duas coberturas para disputa.
+// Vila orgânica do canyon: ruas sinuosas, quarteirões irregulares e pátios.
 const OASIS_BLOCKS = [
-  ...oasis,
-  ['stone', 0, 0, 3.8, 3.8, 1.25],
-  ['sandstone', 0, -6.2, 7.8, .8, 2.8],
-  ['sandstone', 0, 6.2, 7.8, .8, 2.8],
-  ['crate', -4.8, -2.8, 1.4, 1.4, 1.1],
-  ['crate', 4.8, 2.8, 1.4, 1.4, 1.1],
-  ['sandbag', -3.8, 4.2, 2.8, .65, 1.05],
-  ['sandbag', 3.8, -4.2, 2.8, .65, 1.05],
-  // Ponto de objetivo oeste: ruínas e pilares baixos.
-  ['sandstone', -15.5, -3.8, 6.2, .8, 3.2],
-  ['sandstone', -19, -7.2, .8, 5.8, 3.2],
-  ['stone', -12.2, -8.2, 3.8, .8, 2.4],
-  ['crate', -15.5, -8.2, 1.4, 1.4, 1.2],
-  // Ponto de objetivo leste: pátio de mercado com muros quebrados.
-  ['sandstone', 15.5, 3.8, 6.2, .8, 3.2],
-  ['sandstone', 19, 7.2, .8, 5.8, 3.2],
-  ['stone', 12.2, 8.2, 3.8, .8, 2.4],
-  ['crate', 15.5, 8.2, 1.4, 1.4, 1.2],
-  // Ruínas e rochas de cobertura nos acessos às duas áreas.
-  ['stone', -9.8, 1.2, 2.2, 2.2, 1.4],
-  ['stone', 9.8, -1.2, 2.2, 2.2, 1.4],
-  ['sandbag', -19.2, 0, .65, 4.2, 1.05],
-  ['sandbag', 19.2, 0, .65, 4.2, 1.05]
+  // Bairro alto a noroeste: casas com pátios internos e vielas.
+  ['sandstone', -15, -15, 8, 1, 4], ['sandstone', -19, -11, 1, 8, 4],
+  ['sandstone', -11, -11, 1, 8, 4], ['sandstone', -15, -7, 8, 1, 4],
+  ['stone', -15, -15, 8.5, 1.15, .35, 4],
+  ['sandstone', -4, -17, 7, 1, 3.6], ['sandstone', -7, -13, 1, 7, 3.6],
+  ['sandstone', 0, -14, 1, 5, 3.6],
+  ['sandstone', -5, -10, 6, 1, 3.6],
+  // Mercado central: praça aberta, arcadas laterais e barracas.
+  ['sandstone', 5, -5, 1, 10, 3.8], ['sandstone', 12, -8, 1, 7, 3.8],
+  ['sandstone', 8.5, -11, 7, 1, 3.8],
+  ['stone', 8.5, -5, 7, .7, 1.4],
+  ['crate', 7, -2, 1.2, 1.2, 1.1], ['crate', 10, -1, 1.2, 1.2, .8],
+  ['sandbag', 2, -1, 3, .65, 1], ['sandbag', 15, -3, 3, .65, 1],
+  // Bairro sul: casas desencontradas, pátio e passagens estreitas.
+  ['sandstone', -16, 8, 9, 1, 4], ['sandstone', -20, 13, 1, 9, 4],
+  ['sandstone', -12, 15, 1, 5, 4], ['stone', -16, 3, 7, 1, 3],
+  ['sandstone', -5, 12, 7, 1, 3.4], ['sandstone', -8, 17, 1, 9, 3.4],
+  ['sandstone', 0, 16, 1, 7, 3.4],
+  // Ruínas escalonadas no lado leste, ligadas por vielas.
+  ['sandstone', 16, 8, 8, 1, 4], ['sandstone', 20, 13, 1, 9, 4],
+  ['stone', 12, 16, 5, 1, 2.8], ['sandstone', 15, 20, 7, 1, 3.5],
+  ['stone', 7, 13, 1, 5, 2.4],
+  // Paredões naturais e contrafortes formando perímetro irregular, sem arena quadrada.
+  ['stone', -24, -19, 12, 3, 8], ['stone', -21, 1, 3, 18, 9],
+  ['stone', -24, 22, 12, 3, 8], ['stone', -5, 25, 24, 3, 10],
+  ['stone', 20, 22, 10, 3, 9], ['stone', 25, 4, 3, 18, 10],
+  ['stone', 23, -17, 7, 3, 9], ['stone', 5, -25, 30, 3, 10],
+  ['stone', -18, -25, 10, 3, 8],
+  // Rochas, muretas e coberturas que quebram linhas de tiro sem bloquear as ruas.
+  ['stone', -3, 3, 2.8, 2.2, 1.5], ['stone', 4, 8, 2.2, 3, 1.4],
+  ['stone', 17, -1, 3, 2, 1.6], ['sandbag', -3, -3, 3, .65, 1],
+  ['sandbag', 18, 17, 3, .65, 1], ['crate', -10, 5, 1.3, 1.3, 1.2],
+  ['crate', 3, 19, 1.3, 1.3, .9]
 ];
 
 export const WALLS = [
@@ -172,6 +183,6 @@ export const MAPS = {
   arena: { name: 'Arena', blocks: ARENA_BLOCKS, spawns: SPAWNS, sky: 0x91a0a4, ground: '#8b8570' },
   vila: { name: 'Vila do Deserto', blocks: VILLAGE_BLOCKS, spawns: SPAWNS, sky: 0xd8c29a, ground: '#c4a46c' },
   distrito: { name: 'Distrito Industrial', blocks: INDUSTRIAL_BLOCKS, spawns: INDUSTRIAL_SPAWNS, sky: 0x9aa6aa, ground: '#62645f' },
-  oasis: { name: 'Oásis do Canyon', blocks: OASIS_BLOCKS, spawns: OASIS_SPAWNS, sky: 0xd9b982, ground: '#b99562' }
+  oasis: { name: 'Oásis do Canyon', blocks: OASIS_BLOCKS, walls: [], spawns: OASIS_SPAWNS, sky: 0xd9b982, ground: '#b99562' }
 };
 export const DEFAULT_MAP = 'arena';
