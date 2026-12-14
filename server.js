@@ -15,6 +15,7 @@ const wss=new WebSocketServer({server});
 const players=new Map();
 const PORT=Number(process.env.PORT||3001);
 const WEAPONS={
+  knife:{price:0,damage:55,magazine:0,reserve:0,fireDelay:520,reloadTime:0},
   pistol:{price:0,damage:34,magazine:12,reserve:48,fireDelay:250,reloadTime:1300},
   deagle:{price:700,damage:60,magazine:7,reserve:35,fireDelay:450,reloadTime:1900},
   ak47:{price:2700,damage:34,magazine:30,reserve:90,fireDelay:105,reloadTime:2400},
@@ -60,7 +61,7 @@ function spawnPoint(self){
 app.use(express.static(path.join(__dirname,'dist')));
 app.get('/health',(req,res)=>res.json({ok:true,players:humans().length,bots:botList().length}));
 const send=(ws,data)=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(data));};
-function sendEconomy(p){send(p.ws,{type:'economy',money:p.money,currentWeapon:p.currentWeapon,ammo:p.weaponAmmo[p.currentWeapon].ammo,reserve:p.weaponAmmo[p.currentWeapon].reserve,ownedWeapons:[...p.ownedWeapons]});}
+function sendEconomy(p){const state=p.weaponAmmo[p.currentWeapon]||{ammo:0,reserve:0};send(p.ws,{type:'economy',money:p.money,currentWeapon:p.currentWeapon,ammo:state.ammo,reserve:state.reserve,ownedWeapons:[...p.ownedWeapons]});}
 function broadcast(data,except=null){for(const p of players.values())if(p.ws&&p.ws!==except)send(p.ws,data);}
 const feed=(text,except)=>broadcast({type:'feed',text},except);
 
@@ -97,12 +98,12 @@ function respawn(p){
   send(p.ws,{type:'respawn',x:p.x,z:p.z});sendEconomy(p);
 }
 function resetPlayer(p){
-  Object.assign(p,{kills:0,deaths:0,money:800,currentWeapon:'pistol',ownedWeapons:new Set(['pistol']),weaponAmmo:{}});
+  Object.assign(p,{kills:0,deaths:0,money:800,currentWeapon:'pistol',ownedWeapons:new Set(['knife','pistol']),weaponAmmo:{}});
   respawn(p);
 }
 function makePlayer(id,name,ws,bot=false){
   const p={id,name,team:null,x:0,y:0,z:0,yaw:0,health:100,ws,bot:bot?createBotState():null,rtt:0,history:[],
-    money:800,currentWeapon:'pistol',ownedWeapons:new Set(['pistol']),weaponAmmo:{},lastShot:0,kills:0,deaths:0,dead:false,reloadTimer:null,respawnTimer:null};
+    money:800,currentWeapon:'pistol',ownedWeapons:new Set(['knife','pistol']),weaponAmmo:{},lastShot:0,kills:0,deaths:0,dead:false,reloadTimer:null,respawnTimer:null};
   return p;
 }
 const scores=()=>[...players.values()].map(({id,name,kills,deaths,team})=>({id,name,kills,deaths,team}));
@@ -296,6 +297,27 @@ wss.on('connection',ws=>{
     if(msg.type==='switchWeapon'){
       const p=players.get(id);if(!p)return;const key=String(msg.weapon||'');
       if(p.ownedWeapons.has(key)&&p.currentWeapon!==key){cancelReload(p);p.currentWeapon=key;sendEconomy(p);}
+    }
+    if(msg.type==='melee'){
+      const p=players.get(id);const now=Date.now();
+      if(!p||p.dead||round.over||p.currentWeapon!=='knife'||now-p.lastShot<WEAPONS.knife.fireDelay*0.6)return;
+      p.lastShot=now;
+      const fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);
+      let target=null,best=2.15;
+      for(const other of players.values()){
+        if(other.dead||!enemies(p,other))continue;
+        const dx=other.x-p.x,dz=other.z-p.z,dist=Math.hypot(dx,dz);
+        if(dist>best||dist<0.01)continue;
+        if((dx*fx+dz*fz)/dist<0.55)continue;
+        best=dist;target=other;
+      }
+      if(target){
+        target.health-=WEAPONS.knife.damage;
+        send(target.ws,{type:'hit',target:target.id,health:Math.max(0,target.health),from:{x:p.x,z:p.z}});
+        send(p.ws,{type:'hitConfirm',target:target.id,killed:target.health<=0,headshot:false});
+        if(target.bot)onBotDamaged(target,p,now);
+        if(target.health<=0)kill(p,target,false);
+      }
     }
     if(msg.type==='reload'){
       const p=players.get(id);if(p&&!round.over)startReload(p);
