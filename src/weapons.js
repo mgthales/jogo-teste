@@ -92,6 +92,15 @@ function leftHand(group, u, y, width) {
   });
 }
 
+function knife() {
+  const g = new THREE.Group();
+  profile(g, [[-.02, .012], [.34, .012], [.49, .0], [.34, -.025], [-.02, -.025]], .018, SILVER);
+  profile(g, [[-.025, .018], [.025, .018], [.025, -.032], [-.025, -.032]], .052, STEEL);
+  profile(g, [[-.035, -.025], [.045, -.025], [.055, -.16], [-.045, -.16]], .045, POLYMER);
+  for (let i = 0; i < 4; i++) block(g, -.025, -.055 - i * .025, .012, .008, .048, DARK);
+  rightHand(g, -.075, -.11, .048);
+  return g;
+}
 function pistol() {
   const g = new THREE.Group();
   // ferrolho, armação e cabo inclinado
@@ -207,9 +216,10 @@ function m4a1() {
   return g;
 }
 
-const builders = { pistol, deagle, ak47, m4a1 };
+const builders = { knife, pistol, deagle, ak47, m4a1 };
 const props = new Map();
 const poses = {
+  knife: [.2, -.2, -.48],
   pistol: [.21, -.17, -.6],
   deagle: [.22, -.175, -.64],
   ak47: [.22, -.2, -.68],
@@ -218,6 +228,7 @@ const poses = {
 // Pontos usados na mira e no clarão: altura da linha de visada, distância ao
 // mirar, ponta do cano [y, u]
 const specs = {
+  knife: { sightY: .02, aimZ: -.4, muzzle: [.02, .45] },
   pistol: { sightY: .088, aimZ: -.5, muzzle: [.036, .28] },
   deagle: { sightY: .111, aimZ: -.55, muzzle: [.056, .37] },
   ak47: { sightY: .096, aimZ: -.6, muzzle: [.005, .72] },
