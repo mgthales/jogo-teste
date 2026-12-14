@@ -62,24 +62,21 @@ const VILLAGE_BLOCKS = [
 ];
 
 // ---------- Distrito Industrial ----------
-// Três rotas entre os lados: corredor central, rua dos galpões e passagem lateral.
-// O layout é espelhado para manter distâncias e oportunidades equivalentes.
 const industrial = [];
 four = mirror(industrial);
 const xPair = bothX(industrial);
-
-four('metal', 8.5, 5.5, .75, 10, 4.2);          // paredes externas dos galpões
-xPair('warehouse', 13.2, 0, 5.4, 9.5, 5.2);    // galpões laterais
-four('concrete', 5.2, 11.5, 5.8, .8, 2.8);     // divisórias da rua superior/inferior
-four('barrier', 3.3, 15, 3.2, .65, 1.05);      // cobertura baixa
+four('metal', 8.5, 5.5, .75, 10, 4.2);
+xPair('warehouse', 13.2, 0, 5.4, 9.5, 5.2);
+four('concrete', 5.2, 11.5, 5.8, .8, 2.8);
+four('barrier', 3.3, 15, 3.2, .65, 1.05);
 four('crate', 4.1, 5.2, 1.5, 1.5, 1.2);
 four('crate', 17.2, 9.2, 1.5, 1.5, 1.2);
 four('sandbag', 17.5, 16, 2.8, .65, 1.05);
-four('metal', 18.8, 4.8, .7, 3.8, 2.4);        // proteção da passagem lateral
+four('metal', 18.8, 4.8, .7, 3.8, 2.4);
 
 const INDUSTRIAL_BLOCKS = [
   ...industrial,
-  ['warehouse', 0, 0, 4.8, 6.2, 4.6],           // estrutura central: força disputa por controle
+  ['warehouse', 0, 0, 4.8, 6.2, 4.6],
   ['metal', 0, -9.2, 6.8, .7, 3.2],
   ['metal', 0, 9.2, 6.8, .7, 3.2],
   ['containerRed', -3.2, -3.8, 2.2, 4.8, 2.4],
@@ -90,6 +87,60 @@ const INDUSTRIAL_BLOCKS = [
   ['barrier', 17.5, 0, .65, 4.2, 1.05],
   ['warning', -12.5, -10.5, 2.2, .35, 1.8],
   ['warning', 12.5, 10.5, 2.2, .35, 1.8]
+];
+
+// ---------- Oásis do Canyon ----------
+// Mapa tático desértico autoral: rota longa pelo lado norte, controle de meio
+// e duas áreas de objetivo conectadas por rotas curtas e passagens com cobertura.
+const oasis = [];
+four = mirror(oasis);
+const oasisX = bothX(oasis);
+
+// Ruas externas e paredes de pedra formando corredores com ângulos variados.
+four('sandstone', 8.2, 15.2, .8, 9.5, 3.4);
+four('sandstone', 15.8, 8.8, 7.2, .8, 3.4);
+four('stone', 19.2, 14.8, .8, 5.8, 2.8);
+four('sandstone', 5.2, 20, 5.8, .8, 2.8);
+
+// Coberturas e pequenas construções nas rotas laterais.
+four('sandstone', 12.2, 3.8, 4.8, .8, 3.1);
+four('stone', 17.2, 3.2, .8, 4.2, 2.5);
+four('crate', 5.1, 6.2, 1.4, 1.4, 1.1);
+four('crate', 10.2, 10.8, 1.5, 1.5, 1.3);
+four('sandbag', 3.5, 13.4, 2.8, .65, 1.05);
+four('sandbag', 17.5, 19, 2.8, .65, 1.05);
+
+// Rota longa com pequenas quebras de linha de visão e posições de disputa.
+oasisX('sandstone', 6.2, -14.2, .8, 8.5, 3.2);
+oasisX('stone', 12.8, -18.2, 5.5, .8, 2.8);
+oasisX('crate', 3.2, -17, 1.5, 1.5, 1.2);
+oasisX('sandbag', 9.8, -10.2, 2.8, .65, 1.05);
+
+// Meio do mapa: praça aberta, muro baixo e duas coberturas para disputa.
+const OASIS_BLOCKS = [
+  ...oasis,
+  ['stone', 0, 0, 3.8, 3.8, 1.25],
+  ['sandstone', 0, -6.2, 7.8, .8, 2.8],
+  ['sandstone', 0, 6.2, 7.8, .8, 2.8],
+  ['crate', -4.8, -2.8, 1.4, 1.4, 1.1],
+  ['crate', 4.8, 2.8, 1.4, 1.4, 1.1],
+  ['sandbag', -3.8, 4.2, 2.8, .65, 1.05],
+  ['sandbag', 3.8, -4.2, 2.8, .65, 1.05],
+  // Ponto de objetivo oeste: ruínas e pilares baixos.
+  ['sandstone', -15.5, -3.8, 6.2, .8, 3.2],
+  ['sandstone', -19, -7.2, .8, 5.8, 3.2],
+  ['stone', -12.2, -8.2, 3.8, .8, 2.4],
+  ['crate', -15.5, -8.2, 1.4, 1.4, 1.2],
+  // Ponto de objetivo leste: pátio de mercado com muros quebrados.
+  ['sandstone', 15.5, 3.8, 6.2, .8, 3.2],
+  ['sandstone', 19, 7.2, .8, 5.8, 3.2],
+  ['stone', 12.2, 8.2, 3.8, .8, 2.4],
+  ['crate', 15.5, 8.2, 1.4, 1.4, 1.2],
+  // Ruínas e rochas de cobertura nos acessos às duas áreas.
+  ['stone', -9.8, 1.2, 2.2, 2.2, 1.4],
+  ['stone', 9.8, -1.2, 2.2, 2.2, 1.4],
+  ['sandbag', -19.2, 0, .65, 4.2, 1.05],
+  ['sandbag', 19.2, 0, .65, 4.2, 1.05]
 ];
 
 export const WALLS = [
@@ -111,9 +162,16 @@ const INDUSTRIAL_SPAWNS = [
   [-20, 0], [20, 0]
 ];
 
+const OASIS_SPAWNS = [
+  [-19, -18], [-19, -13], [-19, -8], [-19, 8], [-19, 13], [-19, 18],
+  [19, -18], [19, -13], [19, -8], [19, 8], [19, 13], [19, 18],
+  [-16, 0], [16, 0]
+];
+
 export const MAPS = {
   arena: { name: 'Arena', blocks: ARENA_BLOCKS, spawns: SPAWNS, sky: 0x91a0a4, ground: '#8b8570' },
   vila: { name: 'Vila do Deserto', blocks: VILLAGE_BLOCKS, spawns: SPAWNS, sky: 0xd8c29a, ground: '#c4a46c' },
-  distrito: { name: 'Distrito Industrial', blocks: INDUSTRIAL_BLOCKS, spawns: INDUSTRIAL_SPAWNS, sky: 0x9aa6aa, ground: '#62645f' }
+  distrito: { name: 'Distrito Industrial', blocks: INDUSTRIAL_BLOCKS, spawns: INDUSTRIAL_SPAWNS, sky: 0x9aa6aa, ground: '#62645f' },
+  oasis: { name: 'Oásis do Canyon', blocks: OASIS_BLOCKS, spawns: OASIS_SPAWNS, sky: 0xd9b982, ground: '#b99562' }
 };
 export const DEFAULT_MAP = 'arena';

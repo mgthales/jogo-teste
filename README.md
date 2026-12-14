@@ -49,7 +49,8 @@ O modo é escolhido na tela inicial. Quem entra com outro modo troca o modo da p
 ## Mapas
 - **Arena**: corredores, contêineres e caixas.
 - **Vila do Deserto**: quatro casas, ruas e uma praça com um poço no meio.
-- **Distrito Industrial**: mapa tático autoral com galpões metálicos, corredor central, rotas laterais, contêineres e coberturas baixas. Os pontos de renascimento são distribuídos nos dois lados para equilibrar as equipes.
+- **Distrito Industrial**: mapa tático autoral com galpões metálicos, corredor central, rotas laterais, contêineres e coberturas baixas.
+- **Oásis do Canyon**: mapa tático desértico autoral, inspirado em FPS clássicos de dois objetivos, com rota longa, meio disputado, ruínas, pátios e rotas laterais.
 
 O mapa é escolhido na tela inicial. Como o modo, vale para a partida inteira: quem entra escolhendo outro mapa troca o mapa de todo mundo e começa um round novo.
 
