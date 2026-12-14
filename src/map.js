@@ -77,6 +77,42 @@ function ground(ctx) {
   for (let i = 0; i < 90; i++) rect(ctx, 'rgba(60,52,40,.18)', Math.random() * 124, Math.random() * 124, 4, 3);
 }
 
+function metal(ctx) {
+  for (let x = 0; x < 128; x += 12) {
+    rect(ctx, 'rgba(0,0,0,.24)', x, 0, 3, 128);
+    rect(ctx, 'rgba(255,255,255,.12)', x + 4, 0, 2, 128);
+  }
+  rect(ctx, 'rgba(0,0,0,.35)', 0, 8, 128, 4);
+  rect(ctx, 'rgba(0,0,0,.35)', 0, 116, 128, 4);
+}
+
+function warehouse(ctx) {
+  for (let y = 0; y < 128; y += 32) {
+    rect(ctx, '#424b4d', 0, y, 128, 4);
+    rect(ctx, 'rgba(0,0,0,.25)', 0, y + 27, 128, 5);
+  }
+  for (let x = 8; x < 128; x += 30) {
+    rect(ctx, '#667174', x, 4, 5, 120);
+    rect(ctx, 'rgba(0,0,0,.3)', x + 5, 4, 2, 120);
+  }
+  rect(ctx, '#b28b43', 0, 0, 128, 7);
+}
+
+function warning(ctx) {
+  rect(ctx, '#242727', 0, 0, 128, 128);
+  ctx.save();
+  ctx.translate(0, 0);
+  ctx.strokeStyle = '#e0b52f';
+  ctx.lineWidth = 18;
+  for (let x = -128; x < 256; x += 42) {
+    ctx.beginPath();
+    ctx.moveTo(x, 128);
+    ctx.lineTo(x + 128, 0);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // tipo: [cor, desenho, metros cobertos por uma repetição (0 = uma vez por face)]
 const styles = {
   brick: ['#96533d', bricks, 1.6],
@@ -88,7 +124,10 @@ const styles = {
   barrier: ['#c7a438', barrier, 1.05],
   sandstone: ['#c29a62', bricks, 2],
   stone: ['#8f8676', bricks, .9],
-  sandbag: ['#9c8a5c', bricks, 1.2]
+  sandbag: ['#9c8a5c', bricks, 1.2],
+  metal: ['#596568', metal, 1.4],
+  warehouse: ['#3d484b', warehouse, 2.2],
+  warning: ['#242727', warning, 1.2]
 };
 
 const materials = new Map();

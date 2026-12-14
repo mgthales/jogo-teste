@@ -49,6 +49,7 @@ O modo é escolhido na tela inicial. Quem entra com outro modo troca o modo da p
 ## Mapas
 - **Arena**: corredores, contêineres e caixas.
 - **Vila do Deserto**: quatro casas, ruas e uma praça com um poço no meio.
+- **Distrito Industrial**: mapa tático autoral com galpões metálicos, corredor central, rotas laterais, contêineres e coberturas baixas. Os pontos de renascimento são distribuídos nos dois lados para equilibrar as equipes.
 
 O mapa é escolhido na tela inicial. Como o modo, vale para a partida inteira: quem entra escolhendo outro mapa troca o mapa de todo mundo e começa um round novo.
 
@@ -58,10 +59,10 @@ Na tela inicial escolha quantos bots (0 a 7) e a dificuldade (fácil, normal, di
 Os bots rodam no servidor (`server/bots.js`): andam pelo mapa por uma grade de navegação, perseguem quem viram, investigam tiros ouvidos, viram para quem atirou neles e compram armas com o dinheiro dos abates. Eles atiram pelo mesmo cálculo dos jogadores, então paredes e caixas protegem de verdade.
 
 ## Layout dos mapas
-Os layouts ficam em `src/mapdata.js`. Caixas e muretas baixas podem ser escaladas pulando.
+Os layouts ficam em `src/mapdata.js`. A geometria é compartilhada entre o cliente e o servidor, então os obstáculos também bloqueiam tiros e são considerados pela navegação dos bots. Caixas e muretas baixas podem ser escaladas pulando.
 
 ## Estado atual / limitações
-- Arena com corredores, contêineres e caixas, bonecos animados, câmera em primeira pessoa, arma visual, HUD, munição e sincronização de jogadores.
+- Mapas 3D com câmera em primeira pessoa, arma visual, HUD, munição e sincronização de jogadores.
 - Acertos são validados no servidor (`server/world.js`): o cliente manda só a direção do tiro, e o servidor traça o raio a partir da posição do atirador, contra paredes, blocos e as caixas de acerto (corpo e cabeça). Para compensar a latência, o servidor confere o tiro contra onde os alvos estavam um pouco no passado (meia ida e volta da rede + 90 ms, no máximo 300 ms).
 - Ainda confiamos no cliente para a posição (só há limite de área) e para a direção da mira, então speed hack e aimbot continuam possíveis.
-- Próximas etapas recomendadas: movimento validado no servidor, equipes, autenticação.
+- Próximas etapas recomendadas: movimento validado no servidor, autenticação.
