@@ -24,7 +24,7 @@ const WEAPONS={
 const HEADSHOT_MULTIPLIER=2.5;
 const RESPAWN_MS=3000;
 const KILL_LIMIT=Number(process.env.KILL_LIMIT||10);
-const TEAM_KILL_LIMIT=Number(process.env.TEAM_KILL_LIMIT||25);
+const TEAM_KILL_LIMIT=Number(process.env.TEAM_KILL_LIMIT||50);
 const TEAM_NAMES={A:'AZUL',B:'LARANJA'};
 const ROUND_MS=Number(process.env.ROUND_MS||5*60*1000);
 const INTERMISSION_MS=Number(process.env.INTERMISSION_MS||8000);
@@ -130,7 +130,7 @@ function startRound(){
   for(const p of players.values())resetPlayer(p);
 }
 function kill(shooter,target,headshot){
-  target.dead=true;target.health=0;target.deaths++;shooter.kills++;shooter.money+=300;
+  target.dead=true;target.health=0;target.deaths++;shooter.kills++;shooter.money+=headshot?600:300;
   cancelReload(target);sendEconomy(shooter);
   send(target.ws,{type:'death',killer:shooter.name,weapon:shooter.currentWeapon,headshot,respawnIn:RESPAWN_MS});
   broadcast({type:'feed',text:`${shooter.name} eliminou ${target.name}${headshot?' na cabeça':''}.`,
