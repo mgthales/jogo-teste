@@ -32,7 +32,7 @@ O cliente usa WebSocket em `ws://<host>:3001`. Para jogar pela internet, hospede
 - 1–4: trocar de arma
 - R: recarregar
 - Espaço: pular
-- ESC: liberar o mouse
+- ESC: menu de pausa (continuar, configurações ou sair da partida)
 
 ## Regras da partida
 - Round de 5 minutos ou até a meta de abates (10 individual, 25 por equipe). Depois de 8 segundos começa outro, com placar, dinheiro e armas zerados.

@@ -42,6 +42,7 @@ let currentWeapon = 'pistol';
 let ownedWeapons = ['pistol'];
 let shopOpen = false;
 let settingsOpen = false;
+let pauseOpen = false;
 let myTeam = null;
 let gameMode = 'ffa';
 const TEAM_NAMES = { A: 'AZUL', B: 'LARANJA' };
@@ -209,11 +210,38 @@ function showShopMessage(message, ok) {
   element.style.color = ok ? '#9bd18b' : '#f08b7d';
 }
 
+// Menu de pausa (ESC): continuar, configurações ou sair da partida
+function openPause() {
+  if (!joined || pauseOpen || shopOpen || settingsOpen) return;
+  pauseOpen = true;
+  releaseInput();
+  document.querySelector('#pause').classList.remove('shop-hidden');
+  document.exitPointerLock?.(); // garante o cursor livre para clicar nos botões
+}
+
+function closePause() {
+  if (!pauseOpen) return;
+  pauseOpen = false;
+  document.querySelector('#pause').classList.add('shop-hidden');
+  renderer.domElement.requestPointerLock?.();
+}
+
+function leaveMatch() {
+  // Recarregar derruba a conexão (o servidor tira você da partida) e volta à tela inicial.
+  // As configurações ficam salvas no navegador.
+  try {
+    socket?.close();
+  } finally {
+    location.reload();
+  }
+}
+
 function openSettings() {
   if (settingsOpen) return;
   if (shopOpen) closeShop();
   settingsOpen = true;
   releaseInput();
+  document.querySelector('#pause').classList.add('shop-hidden'); // volta para ele ao fechar
   document.querySelector('#settings').classList.remove('shop-hidden');
   document.exitPointerLock?.();
 }
@@ -222,7 +250,8 @@ function closeSettings() {
   if (!settingsOpen) return;
   settingsOpen = false;
   document.querySelector('#settings').classList.add('shop-hidden');
-  if (joined && !shopOpen) renderer.domElement.requestPointerLock?.();
+  if (pauseOpen) document.querySelector('#pause').classList.remove('shop-hidden');
+  else if (joined && !shopOpen) renderer.domElement.requestPointerLock?.();
 }
 
 function bindSetting(id, key, format, toValue) {
@@ -240,6 +269,9 @@ bindSetting('#sensitivity', 'sensitivity', (v) => `${v.toFixed(2)}x`, (v) => v);
 bindSetting('#volume', 'volume', (v) => `${Math.round(v * 100)}%`, (v) => v / 100);
 document.querySelector('#volume').addEventListener('change', () => playSound('pistol', { volume: .6 }));
 document.querySelector('#open-settings').addEventListener('click', openSettings);
+document.querySelector('#pause-resume').addEventListener('click', closePause);
+document.querySelector('#pause-settings').addEventListener('click', openSettings);
+document.querySelector('#pause-leave').addEventListener('click', leaveMatch);
 document.querySelector('#close-settings').addEventListener('click', closeSettings);
 document.querySelector('#settings').addEventListener('click', (event) => {
   if (event.target.id === 'settings') closeSettings();
@@ -503,7 +535,7 @@ document.addEventListener('keydown', (event) => {
     setScoreboard(true);
     return;
   }
-  if (event.code === 'KeyO' && !event.repeat && joined) {
+  if (event.code === 'KeyO' && !event.repeat && joined && !pauseOpen) {
     if (settingsOpen) closeSettings();
     else openSettings();
     return;
@@ -512,13 +544,21 @@ document.addEventListener('keydown', (event) => {
     if (event.code === 'Escape') closeSettings();
     return;
   }
-  if (event.code === 'KeyB' && !event.repeat) {
+  if (event.code === 'KeyB' && !event.repeat && !pauseOpen) {
     if (shopOpen) closeShop();
     else openShop();
     return;
   }
   if (shopOpen) {
     if (event.code === 'Escape') closeShop();
+    return;
+  }
+  if (pauseOpen) {
+    if (event.code === 'Escape') closePause();
+    return;
+  }
+  if (event.code === 'Escape' && joined) {
+    openPause();
     return;
   }
   keys[event.code] = true;
@@ -551,7 +591,7 @@ function releaseInput() {
 }
 
 function canAct() {
-  return joined && !shopOpen && !settingsOpen && !dead && !roundOver && document.pointerLockElement === renderer.domElement;
+  return joined && !shopOpen && !settingsOpen && !pauseOpen && !dead && !roundOver && document.pointerLockElement === renderer.domElement;
 }
 
 function shoot() {
@@ -758,11 +798,14 @@ document.addEventListener('mouseup', (event) => {
 });
 document.addEventListener('contextmenu', (event) => event.preventDefault());
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement !== renderer.domElement) releaseInput();
+  if (document.pointerLockElement === renderer.domElement) return;
+  releaseInput();
+  // O navegador consome o ESC enquanto o mouse está preso: perder o mouse sem loja/configurações abertas = pausa
+  openPause();
 });
 addEventListener('blur', releaseInput);
 renderer.domElement.addEventListener('click', () => {
-  if (joined && !shopOpen && !settingsOpen) renderer.domElement.requestPointerLock?.();
+  if (joined && !shopOpen && !settingsOpen && !pauseOpen) renderer.domElement.requestPointerLock?.();
 });
 
 const RADIUS = .35;
