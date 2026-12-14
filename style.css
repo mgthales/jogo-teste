@@ -26,7 +26,7 @@ canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;z-index:2}.
 .weapon-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .weapon-card{background:#0d1419;border:1px solid #3c4951;padding:14px;min-width:0}
 .weapon-art{height:100px;display:grid;place-items:center;background:linear-gradient(135deg,#293943,#11191e);color:#d7b36a;font-weight:900;letter-spacing:2px;font-size:18px;text-shadow:0 2px 8px #000}
-.deagle-art{color:#c6cbd0}.ak-art{color:#b6a07c}.m4-art{color:#91b1bd}
+.knife-art{color:#d9e0e4}.deagle-art{color:#c6cbd0}.ak-art{color:#b6a07c}.m4-art{color:#91b1bd}
 .weapon-card h3{margin:14px 0 6px;font-size:16px}.weapon-card p{margin:0 0 12px;color:#9ba7ad;font-size:12px}.weapon-card strong{display:block;color:#e7bd65;margin-bottom:10px}
 .weapon-card button{width:100%;border:0;padding:11px 6px;background:#c89436;color:#17130c;font-weight:bold;cursor:pointer}.weapon-card button:hover{background:#e2b653}.weapon-card button:disabled{background:#48535a;color:#d1d7da;cursor:default}
 #shop-message{min-height:22px;margin-top:14px;color:#e7bd65;font-size:13px}
