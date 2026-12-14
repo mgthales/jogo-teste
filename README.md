@@ -29,14 +29,14 @@ O cliente usa WebSocket em `ws://<host>:3001`. Para jogar pela internet, hospede
 - B: loja de armas
 - TAB (segurar): placar
 - O: configurações (sensibilidade do mouse e volume, salvas no navegador)
-- 1–4: trocar de arma
+- 1: fuzil (AK-47 ou M4A1) · 2: pistola · 3: faca (ataque corpo a corpo)
 - R: recarregar
 - Espaço: pular
 - ESC: menu de pausa (continuar, configurações ou sair da partida)
 
 ## Regras da partida
 - Round de 5 minutos ou até a meta de abates (10 individual, 25 por equipe). Depois de 8 segundos começa outro, com placar, dinheiro e armas zerados.
-- Quem morre renasce em 3 segundos, com a munição das armas completa.
+- Quem morre renasce em 3 segundos, com a munição das armas completa. A faca e a pistola ficam sempre no inventário; comprar AK-47 ou M4A1 adiciona o fuzil sem remover as outras armas.
 - Tiro na cabeça causa 2,5x o dano.
 - A recarga leva de 1,3 a 2,4 segundos, conforme a arma. Trocar de arma cancela.
 
