@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLOCKS, WALLS } from './mapdata.js';
+import { MAPS, WALLS } from './mapdata.js';
 
 // Texturas desenhadas em canvas: não precisam de arquivos externos
 function texture(base, draw) {
@@ -85,7 +85,10 @@ const styles = {
   containerRed: ['#8f3b32', container, 2.4],
   containerBlue: ['#35607f', container, 2.4],
   containerGreen: ['#4d6b47', container, 2.4],
-  barrier: ['#c7a438', barrier, 1.05]
+  barrier: ['#c7a438', barrier, 1.05],
+  sandstone: ['#c29a62', bricks, 2],
+  stone: ['#8f8676', bricks, .9],
+  sandbag: ['#9c8a5c', bricks, 1.2]
 };
 
 const materials = new Map();
@@ -106,20 +109,35 @@ function tile(geometry, w, h, d, size) {
   });
 }
 
-export function buildMap(scene, solids) {
-  const floorTexture = texture('#8b8570', ground);
+let group = null; // mapa que está na cena
+
+// Monta o mapa escolhido, substituindo o anterior. "solids" é esvaziado e preenchido de novo.
+export function buildMap(scene, solids, key) {
+  if (group) {
+    scene.remove(group);
+    group.traverse((object) => object.geometry?.dispose());
+  }
+  group = new THREE.Group();
+  solids.length = 0;
+  const { blocks, sky, ground: groundColor } = MAPS[key];
+  scene.background.set(sky);
+  scene.fog.color.set(sky);
+
+  const floorTexture = texture(groundColor, ground);
   floorTexture.repeat.set(24, 24);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshLambertMaterial({ map: floorTexture }));
   floor.rotation.x = -Math.PI / 2;
-  scene.add(floor);
+  group.add(floor);
 
-  for (const [type, x, z, w, d, h, base = 0] of [...WALLS, ...BLOCKS]) {
+  for (const [type, x, z, w, d, h, base = 0] of [...WALLS, ...blocks]) {
     const geometry = new THREE.BoxGeometry(w, h, d);
     const size = styles[type][2];
     if (size) tile(geometry, w, h, d, size);
     const mesh = new THREE.Mesh(geometry, material(type));
     mesh.position.set(x, base + h / 2, z);
-    scene.add(mesh);
+    group.add(mesh);
     solids.push(mesh);
   }
+  scene.add(group);
+  group.updateMatrixWorld(true);
 }

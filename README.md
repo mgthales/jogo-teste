@@ -46,13 +46,19 @@ O cliente usa WebSocket em `ws://<host>:3001`. Para jogar pela internet, hospede
 
 O modo é escolhido na tela inicial. Quem entra com outro modo troca o modo da partida para todo mundo e começa um round novo.
 
+## Mapas
+- **Arena**: corredores, contêineres e caixas.
+- **Vila do Deserto**: quatro casas, ruas e uma praça com um poço no meio.
+
+O mapa é escolhido na tela inicial. Como o modo, vale para a partida inteira: quem entra escolhendo outro mapa troca o mapa de todo mundo e começa um round novo.
+
 ## Bots
 Na tela inicial escolha quantos bots (0 a 7) e a dificuldade (fácil, normal, difícil). A escolha vale para a partida inteira: quem entra com outra configuração troca os bots de todo mundo. Quando o último jogador sai, os bots saem também.
 
 Os bots rodam no servidor (`server/bots.js`): andam pelo mapa por uma grade de navegação, perseguem quem viram, investigam tiros ouvidos, viram para quem atirou neles e compram armas com o dinheiro dos abates. Eles atiram pelo mesmo cálculo dos jogadores, então paredes e caixas protegem de verdade.
 
-## Mapa
-O layout fica em `src/mapdata.js`. Caixas e muretas baixas podem ser escaladas pulando.
+## Layout dos mapas
+Os layouts ficam em `src/mapdata.js`. Caixas e muretas baixas podem ser escaladas pulando.
 
 ## Estado atual / limitações
 - Arena com corredores, contêineres e caixas, bonecos animados, câmera em primeira pessoa, arma visual, HUD, munição e sincronização de jogadores.

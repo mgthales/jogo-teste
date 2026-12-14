@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createWeaponModel } from './weapons.js';
 import { buildMap } from './map.js';
+import { DEFAULT_MAP, MAPS } from './mapdata.js';
 import { animatePlayer, createPlayerModel, setPlayerTeam, setPlayerWeapon } from './player.js';
 import { createEffects } from './effects.js';
 import '../style.css';
@@ -22,8 +23,34 @@ sun.position.set(-8, 15, 6);
 scene.add(sun);
 
 const solids = []; // paredes e blocos: barram tiros e movimento
-buildMap(scene, solids);
 const effects = createEffects(scene, solids, camera);
+let currentMap = null;
+function loadMap(key) {
+  if (key === currentMap || !Object.hasOwn(MAPS, key)) return;
+  currentMap = key;
+  effects.clear(); // marcas de tiro do mapa anterior
+  buildMap(scene, solids, key);
+}
+
+// Seletor de mapa na tela inicial: mostra o escolhido ao fundo e lembra da última escolha
+const mapSelect = document.querySelector('#map');
+mapSelect.replaceChildren(...Object.entries(MAPS).map(([key, { name }]) => new Option(name, key)));
+mapSelect.value = DEFAULT_MAP;
+try {
+  const saved = localStorage.getItem('classicfps-map');
+  if (saved && Object.hasOwn(MAPS, saved)) mapSelect.value = saved;
+} catch {
+  // armazenamento indisponível: usa o padrão
+}
+loadMap(mapSelect.value);
+mapSelect.addEventListener('change', () => {
+  loadMap(mapSelect.value);
+  try {
+    localStorage.setItem('classicfps-map', mapSelect.value);
+  } catch {
+    // sem armazenamento: vale só nesta sessão
+  }
+});
 
 const weapon = new THREE.Group();
 camera.add(weapon);
@@ -389,7 +416,8 @@ function connect() {
       name: document.querySelector('#nickname').value.trim() || 'Player',
       bots: Number(document.querySelector('#bots').value),
       difficulty: document.querySelector('#difficulty').value,
-      mode: document.querySelector('#mode').value
+      mode: document.querySelector('#mode').value,
+      map: mapSelect.value
     }));
   };
   socket.onclose = () => {
@@ -400,10 +428,13 @@ function connect() {
 
     if (msg.type === 'init') {
       myId = msg.id;
+      loadMap(msg.map);
       msg.players.forEach(addRemote);
       document.querySelector('#players').textContent = `JOGADORES: ${msg.players.length + 1}`;
     }
+    if (msg.type === 'map') loadMap(msg.map);
     if (msg.type === 'state') {
+      loadMap(msg.map);
       const alive = new Set(msg.players.map((player) => player.id));
       gameMode = msg.mode || 'ffa';
       myTeam = msg.players.find((player) => player.id === myId)?.team || null;

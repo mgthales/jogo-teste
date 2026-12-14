@@ -4,8 +4,8 @@ import { WebSocketServer } from 'ws';
 import { randomUUID } from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { SPAWNS } from './src/mapdata.js';
-import { EYE, nearestFree, traceShot } from './server/world.js';
+import { DEFAULT_MAP, MAPS } from './src/mapdata.js';
+import { EYE, nearestFree, setWorldMap, traceShot } from './server/world.js';
 import { BOT_NAMES, DIFFICULTIES, createBotState, onBotDamaged, onShotHeard, resetBotState, updateBot } from './server/bots.js';
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
@@ -35,7 +35,7 @@ const MAX_REWIND_MS=300;
 const HISTORY_MS=1000;
 const round={number:1,endsAt:Date.now()+ROUND_MS,over:null,timer:null};
 // mode: 'ffa' (todos contra todos) ou 'tdm' (equipes)
-const game={mode:'ffa',teamKills:{A:0,B:0}};
+const game={mode:'ffa',map:DEFAULT_MAP,teamKills:{A:0,B:0}};
 const teamMode=()=>game.mode==='tdm';
 const enemies=(a,b)=>a!==b&&(!teamMode()||a.team!==b.team);
 const killLimit=()=>teamMode()?TEAM_KILL_LIMIT:KILL_LIMIT;
@@ -48,7 +48,8 @@ const botList=()=>[...players.values()].filter(p=>p.bot);
 // Em equipes, cada time nasce do seu lado do mapa (azul em z<0, laranja em z>0)
 function spawnPoint(self){
   const foes=[...players.values()].filter(p=>p!==self&&!p.dead&&(!self||enemies(self,p)));
-  const side=teamMode()&&self?.team?SPAWNS.filter(([,z])=>self.team==='A'?z<0:z>0):SPAWNS;
+  const spawns=MAPS[game.map].spawns;
+  const side=teamMode()&&self?.team?spawns.filter(([,z])=>self.team==='A'?z<0:z>0):spawns;
   const ranked=side.map(([x,z])=>({x,z,y:0,safety:Math.min(99,...foes.map(p=>Math.hypot(p.x-x,p.z-z)))+Math.random()}))
     .sort((a,b)=>b.safety-a.safety);
   const pool=foes.length?ranked.slice(0,3):ranked;
@@ -201,13 +202,23 @@ function rebalance(){
     if(bot.team!==team){const had=bot.team;bot.team=team;if(had&&!bot.dead&&!round.over)respawn(bot);}
   }
 }
-function setMode(mode,by){
-  if(mode!=='ffa'&&mode!=='tdm'||mode===game.mode)return false;
-  game.mode=mode;
-  for(const p of players.values())p.team=null;
-  rebalance();
-  if(by)feed(`${by} mudou o modo para ${mode==='tdm'?'equipes':'todos contra todos'}. Novo round!`);
-  round.number--;startRound(); // começa do zero com o novo modo
+// Modo e mapa escolhidos por quem entra valem para a partida inteira
+function setMatch(mode,map,by){
+  const newMode=(mode==='ffa'||mode==='tdm')&&mode!==game.mode;
+  const newMap=Object.hasOwn(MAPS,map)&&map!==game.map;
+  if(!newMode&&!newMap)return false;
+  if(newMap){
+    game.map=map;setWorldMap(map);
+    broadcast({type:'map',map});
+    if(by)feed(`${by} mudou o mapa para ${MAPS[map].name}. Novo round!`);
+  }
+  if(newMode){
+    game.mode=mode;
+    for(const p of players.values())p.team=null;
+    rebalance();
+    if(by)feed(`${by} mudou o modo para ${mode==='tdm'?'equipes':'todos contra todos'}. Novo round!`);
+  }
+  round.number--;startRound(); // começa do zero com o novo modo/mapa
   return true;
 }
 
@@ -256,9 +267,9 @@ wss.on('connection',ws=>{
       if(humans().length===0&&!round.over)round.endsAt=Date.now()+ROUND_MS;
       const player=makePlayer(id,name,ws);
       players.set(id,player);
-      send(ws,{type:'init',id,players:existing});
+      send(ws,{type:'init',id,players:existing,map:game.map});
       feed(`${name} entrou na partida.`,ws);
-      const reset=setMode(String(msg.mode||''),name);
+      const reset=setMatch(String(msg.mode||''),String(msg.map||''),name);
       rebalance();
       const count=Number(msg.bots);
       if(Number.isFinite(count)&&count>=0&&(count!==botList().length||msg.difficulty!==bots.difficulty))setBots(count,String(msg.difficulty||''),name);
@@ -315,7 +326,7 @@ setInterval(()=>{
   if(!round.over&&humans().length&&now>=round.endsAt)endRound();
   if(tick++%40===0)broadcast({type:'ping',t:now});
   const state=[...players.values()].map(({id,name,team,x,y,z,yaw,health,kills,deaths,dead,currentWeapon,bot})=>({id,name,team,x,y,z,yaw,health,kills,deaths,dead,weapon:currentWeapon,bot:!!bot}));
-  broadcast({type:'state',players:state,round:round.number,timeLeft:round.over?0:Math.max(0,round.endsAt-now),killLimit:killLimit(),mode:game.mode,teamKills:game.teamKills});
+  broadcast({type:'state',players:state,round:round.number,timeLeft:round.over?0:Math.max(0,round.endsAt-now),killLimit:killLimit(),mode:game.mode,map:game.map,teamKills:game.teamKills});
 },50);
 
 server.listen(PORT,'0.0.0.0',()=>console.log(`FPS server on http://localhost:${PORT}`));

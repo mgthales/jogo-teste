@@ -1,13 +1,10 @@
 // Geometria do mapa no servidor: traçado de tiros, hitboxes e grade de navegação dos bots.
-import { BLOCKS, WALLS } from '../src/mapdata.js';
+import { DEFAULT_MAP, MAPS, WALLS } from '../src/mapdata.js';
 
 export const EYE = 1.7;
 export const RANGE = 110;
 
-const BOXES = [...WALLS, ...BLOCKS].map(([, x, z, w, d, h, base = 0]) => ({
-  min: [x - w / 2, base, z - d / 2],
-  max: [x + w / 2, base + h, z + d / 2]
-}));
+let BOXES = []; // caixas do mapa em jogo, preenchidas por setWorldMap
 
 // Distância ao longo do raio até entrar na caixa (Infinity se não cruza)
 export function rayBox(o, d, min, max) {
@@ -79,14 +76,22 @@ const N = Math.round(HALF * 2 / CELL) + 1;
 const MARGIN = .42;
 const blocked = new Uint8Array(N * N);
 
-for (let i = 0; i < N; i++) {
-  for (let j = 0; j < N; j++) {
-    const x = -HALF + i * CELL;
-    const z = -HALF + j * CELL;
-    blocked[i * N + j] = BOXES.some(({ min, max }) =>
-      x > min[0] - MARGIN && x < max[0] + MARGIN && z > min[2] - MARGIN && z < max[2] + MARGIN) ? 1 : 0;
+// Troca o mapa usado nos tiros e refaz a grade de navegação
+export function setWorldMap(key) {
+  BOXES = [...WALLS, ...MAPS[key].blocks].map(([, x, z, w, d, h, base = 0]) => ({
+    min: [x - w / 2, base, z - d / 2],
+    max: [x + w / 2, base + h, z + d / 2]
+  }));
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const x = -HALF + i * CELL;
+      const z = -HALF + j * CELL;
+      blocked[i * N + j] = BOXES.some(({ min, max }) =>
+        x > min[0] - MARGIN && x < max[0] + MARGIN && z > min[2] - MARGIN && z < max[2] + MARGIN) ? 1 : 0;
+    }
   }
 }
+setWorldMap(DEFAULT_MAP);
 
 const toCell = (v) => Math.round((v + HALF) / CELL);
 const inside = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
