@@ -599,8 +599,7 @@ document.addEventListener('keydown', (event) => {
     onGround = false;
   }
   const primary = ['m4a1', 'ak47'].find((key) => ownedWeapons.includes(key));
-  const secondary = ownedWeapons.includes('deagle') ? 'deagle' : 'pistol';
-  const slots = { Digit1: primary, Digit2: secondary, Digit3: 'knife' };
+  const slots = { Digit1: primary, Digit2: 'pistol', Digit3: 'knife', Digit4: 'deagle' };
   if (slots[event.code] && ownedWeapons.includes(slots[event.code])) {
     send({ type: 'switchWeapon', weapon: slots[event.code] });
   }
