@@ -36,28 +36,32 @@ const ARENA_BLOCKS = [
   ['barrier', 17.5, 0, .6, 3.4, 1.05]
 ];
 
-// ---------- Vila do Deserto ----------
-const village = [];
-four = mirror(village);
-
-four('sandstone', 10, 10, 6, 6, 3.2);       // quatro casas que formam as ruas
-four('sandstone', 17.5, 4.5, 5, .8, 2.8);   // muros nas ruas laterais
-four('crate', 6.2, 10, 1.4, 1.4, .9);       // caixas encostadas nas casas
-four('crate', 16, 16, 1.4, 1.4, 1.8);
-four('crate', 16, 17.4, 1.4, 1.4, .9);
-four('sandbag', 3.5, 16, 2.6, .6, 1.05);    // sacos de areia para se abaixar atrás
-four('sandbag', 4.5, 3.5, .6, 2.6, 1.05);
-
-const VILLAGE_BLOCKS = [
-  ...village,
-  ['stone', 0, 0, 2.6, 2.6, 1.05],          // poço no meio da praça
-  ['sandstone', 0, -11, 7, .8, 2.8],
-  ['sandstone', 0, 11, 7, .8, 2.8],
-  ['sandstone', -12.5, 0, .8, 5, 2.8],
-  ['sandstone', 12.5, 0, .8, 5, 2.8],
-  ['containerRed', 0, -18, 2.4, 4, 2.4],
-  ['containerBlue', 0, 18, 2.4, 4, 2.4]
+// ---------- Labirinto ----------
+// Desenho visto de cima: # é cerca viva, . é caminho. Cada casa tem 3,2 m de lado.
+const MAZE = [
+  '.............',
+  '.###.#.#####.',
+  '.#...#.....#.',
+  '.#.#####.#.#.',
+  '.....#...#...',
+  '.###.#.#.###.',
+  '...#.....#...',
+  '.###.#.#.###.',
+  '...#...#.....',
+  '.#.#.#####.#.',
+  '.#.....#...#.',
+  '.#####.#.###.',
+  '.............'
 ];
+const CELL = 3.2;
+const at = (index) => (index - 6) * CELL; // centro da casa
+
+// Junta casas vizinhas da mesma linha em um bloco só
+const MAZE_BLOCKS = MAZE.flatMap((line, row) => [...line.matchAll(/#+/g)].map(({ 0: run, index }) =>
+  ['hedge', at(index + (run.length - 1) / 2), at(row), run.length * CELL, CELL, 2.8]));
+
+const MAZE_SPAWNS = [[0, 6], [2, 0], [6, 0], [10, 0], [12, 2], [12, 6], [12, 10], [10, 12], [6, 12], [2, 12], [0, 10], [0, 2]]
+  .map(([col, row]) => [at(col), at(row)]);
 
 // Muros externos, iguais em todos os mapas
 export const WALLS = [
@@ -76,6 +80,6 @@ const SPAWNS = [
 // sky: cor do céu e da neblina; ground: cor do chão
 export const MAPS = {
   arena: { name: 'Arena', blocks: ARENA_BLOCKS, spawns: SPAWNS, sky: 0x91a0a4, ground: '#8b8570' },
-  vila: { name: 'Vila do Deserto', blocks: VILLAGE_BLOCKS, spawns: SPAWNS, sky: 0xd8c29a, ground: '#c4a46c' }
+  labirinto: { name: 'Labirinto', blocks: MAZE_BLOCKS, spawns: MAZE_SPAWNS, sky: 0x2b3550, ground: '#6f6a55' }
 };
 export const DEFAULT_MAP = 'arena';

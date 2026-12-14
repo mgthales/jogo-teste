@@ -73,6 +73,12 @@ function barrier(ctx) {
   }
 }
 
+function leaves(ctx) {
+  for (let i = 0; i < 260; i++) {
+    rect(ctx, i % 2 ? 'rgba(20,50,15,.45)' : 'rgba(150,190,90,.3)', Math.random() * 122, Math.random() * 122, 6, 4);
+  }
+}
+
 function ground(ctx) {
   for (let i = 0; i < 90; i++) rect(ctx, 'rgba(60,52,40,.18)', Math.random() * 124, Math.random() * 124, 4, 3);
 }
@@ -86,9 +92,7 @@ const styles = {
   containerBlue: ['#35607f', container, 2.4],
   containerGreen: ['#4d6b47', container, 2.4],
   barrier: ['#c7a438', barrier, 1.05],
-  sandstone: ['#c29a62', bricks, 2],
-  stone: ['#8f8676', bricks, .9],
-  sandbag: ['#9c8a5c', bricks, 1.2]
+  hedge: ['#3f6b35', leaves, 1.6]
 };
 
 const materials = new Map();

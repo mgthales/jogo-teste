@@ -48,7 +48,7 @@ O modo é escolhido na tela inicial. Quem entra com outro modo troca o modo da p
 
 ## Mapas
 - **Arena**: corredores, contêineres e caixas.
-- **Vila do Deserto**: quatro casas, ruas e uma praça com um poço no meio.
+- **Labirinto**: corredores estreitos entre cercas vivas altas, com curvas e pouca linha de visão, ao entardecer.
 
 O mapa é escolhido na tela inicial. Como o modo, vale para a partida inteira: quem entra escolhendo outro mapa troca o mapa de todo mundo e começa um round novo.
 
