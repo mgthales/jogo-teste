@@ -250,7 +250,7 @@ export function buildMap(scene, solids, key) {
     // Parte superior levemente elevada, dando a silhueta de telhado largo e baixo.
     add(new THREE.BoxGeometry(6.6, .12, 4.8), roofTop, 0, 4.34, 0);
     // Pequenos painéis de madeira sob a cobertura, sem transformar em telhado de casa.
-    for ((let x = -3.4; x <= 3.4; x += .55)) {
+    for (let x = -3.4; x <= 3.4; x += .55) {
       add(new THREE.BoxGeometry(.035, .012, 6.15), woodMat, x, 3.965, 0);
     }
 
