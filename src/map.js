@@ -202,7 +202,8 @@ export function buildMap(scene, solids, key) {
       geometry = new THREE.BoxGeometry(w, h, d);
     }
     const size = styles[type][2];
-    if (size) tile(geometry, w, h, d, size);
+    // Geometrias customizadas (ex.: telhado triangular) podem não ter UVs de BoxGeometry.
+    if (size && geometry.attributes.uv) tile(geometry, w, h, d, size);
     const mesh = new THREE.Mesh(geometry, material(type));
     mesh.position.set(x, base + h / 2, z);
     group.add(mesh);
