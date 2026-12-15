@@ -31,6 +31,8 @@ let editorItems = [];
 let editorSelected = null;
 let editorCameraTarget = new THREE.Vector3(0, 0, 0);
 let editorDragging = false;
+let editorObjectDragging = false;
+let editorDragOffset = new THREE.Vector3();
 let editorLastPointer = { x: 0, y: 0 };
 let editorYaw = 0;
 let editorPitch = .72;
@@ -129,12 +131,13 @@ function closeMapEditor() {
   camera.position.set(0,1.7,7);
   camera.rotation.set(0,0,0);
 }
-function editorWorldPoint(event) {
+function editorWorldPoint(event, height = 0) {
   const rect = renderer.domElement.getBoundingClientRect();
   editorPointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
   editorRaycaster.setFromCamera(editorPointer,camera);
   const point = new THREE.Vector3();
-  return editorRaycaster.ray.intersectPlane(editorGround,point) ? point : null;
+  const plane = new THREE.Plane(new THREE.Vector3(0,1,0),-height);
+  return editorRaycaster.ray.intersectPlane(plane,point) ? point : null;
 }
 function editorAdd(type, point) {
   const item={type,x:Math.round(point.x*2)/2,y:0,z:Math.round(point.z*2)/2,rx:0,ry:0,rz:0,sx:1,sy:1,sz:1};
@@ -147,7 +150,7 @@ function editorSelectAt(event) {
   editorPointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
   editorRaycaster.setFromCamera(editorPointer,camera);
   const hits=editorRaycaster.intersectObjects(editorItems.map(item=>item.mesh).filter(Boolean),false);
-  if(hits.length){editorSelected=hits[0].object.userData.editorItem;setEditorStatus('Objeto selecionado.');return true;}
+  if(hits.length){editorSelected=hits[0].object.userData.editorItem;setEditorStatus('Objeto selecionado. Arraste com o botão esquerdo para mover.');return true;}
   return false;
 }
 function editorTransform(action) {
@@ -222,22 +225,48 @@ renderer.domElement.addEventListener('pointerdown',(event)=>{
   if(!editorMode)return;
   if(event.button===2){editorDragging=true;editorLastPointer={x:event.clientX,y:event.clientY};return;}
   if(event.button!==0)return;
-  if(editorSelectAt(event))return;
+  if(editorSelectAt(event)){
+    editorObjectDragging=true;
+    const point=editorWorldPoint(event,editorSelected.y);
+    if(point)editorDragOffset.set(editorSelected.x-point.x,0,editorSelected.z-point.z);
+    renderer.domElement.setPointerCapture?.(event.pointerId);
+    return;
+  }
   const point=editorWorldPoint(event);
   if(point)editorAdd(document.querySelector('#editor-type').value,point);
 });
 renderer.domElement.addEventListener('pointermove',(event)=>{
-  if(!editorMode||!editorDragging)return;
+  if(!editorMode)return;
+  if(editorObjectDragging&&editorSelected){
+    const point=editorWorldPoint(event,editorSelected.y);
+    if(point){
+      editorSelected.x=Math.round((point.x+editorDragOffset.x)*2)/2;
+      editorSelected.z=Math.round((point.z+editorDragOffset.z)*2)/2;
+      editorSelected.mesh.position.set(editorSelected.x,editorSelected.y,editorSelected.z);
+      setEditorStatus('Objeto movido. Clique em SALVAR MAPA para guardar.');
+    }
+    return;
+  }
+  if(!editorDragging)return;
   editorYaw-=(event.clientX-editorLastPointer.x)*.008;
   editorPitch=Math.max(.18,Math.min(1.35,editorPitch+(event.clientY-editorLastPointer.y)*.006));
   editorLastPointer={x:event.clientX,y:event.clientY};updateEditorCamera();
 });
-addEventListener('pointerup',()=>{editorDragging=false;});
+addEventListener('pointerup',()=>{editorDragging=false;editorObjectDragging=false;});
 renderer.domElement.addEventListener('wheel',(event)=>{
   if(!editorMode)return;editorDistance=THREE.MathUtils.clamp(editorDistance+event.deltaY*.035,8,85);updateEditorCamera();
 },{passive:true});
 document.addEventListener('keydown',(event)=>{
   if(!editorMode)return;
+  if(editorSelected && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code)){
+    const step=event.shiftKey?2:.5;
+    if(event.code==='ArrowUp')editorSelected.z-=step;
+    if(event.code==='ArrowDown')editorSelected.z+=step;
+    if(event.code==='ArrowLeft')editorSelected.x-=step;
+    if(event.code==='ArrowRight')editorSelected.x+=step;
+    editorSelected.mesh.position.set(editorSelected.x,editorSelected.y,editorSelected.z);
+    event.preventDefault();setEditorStatus('Objeto movido. Clique em SALVAR MAPA para guardar.');return;
+  }
   const step=event.shiftKey?2:0.8;
   const forward=new THREE.Vector3(-Math.sin(editorYaw),0,-Math.cos(editorYaw));
   const right=new THREE.Vector3(Math.cos(editorYaw),0,-Math.sin(editorYaw));
