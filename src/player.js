@@ -92,7 +92,7 @@ export function setPlayerWeapon(root, type) {
   const data = root.userData;
   if (data.weaponType === type) return;
   data.weaponType = type;
-  const rifle = type === 'ak47' || type === 'm4a1';
+  const rifle = type === 'ak47' || type === 'm4a1' || type === 'scout';
   data.rifleArms.visible = rifle;
   data.pistolArms.visible = !rifle;
   if (data.gun) root.remove(data.gun);
