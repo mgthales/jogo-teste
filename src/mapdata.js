@@ -183,6 +183,79 @@ export const MAPS = {
   arena: { name: 'Arena', blocks: ARENA_BLOCKS, spawns: SPAWNS, sky: 0x91a0a4, ground: '#8b8570' },
   vila: { name: 'Vila do Deserto', blocks: VILLAGE_BLOCKS, spawns: SPAWNS, sky: 0xd8c29a, ground: '#c4a46c' },
   distrito: { name: 'Distrito Industrial', blocks: INDUSTRIAL_BLOCKS, spawns: INDUSTRIAL_SPAWNS, sky: 0x9aa6aa, ground: '#62645f' },
+
+// ---------- Praça Dr. Arthur Gerhardt (Domingos Martins) ----------
+// Versão compacta inspirada nos jardins, fonte/lago, termômetro,
+// monumento ao imigrante e igreja luterana da praça real.
+const plazaBlocks = [
+  // Caminhos de pedra cruzando o jardim central.
+  ['paving', 0, 0, 5.2, 42, .12, -.12],
+  ['paving', 0, 0, 42, 5.2, .12, -.12],
+  ['paving', -12, 0, 3.2, 30, .12, -.12],
+  ['paving', 12, 0, 3.2, 30, .12, -.12],
+
+  // Canteiros floridos nos quatro quadrantes.
+  ['flowerbed', -7, -8, 6.2, 5.2, .42, 0],
+  ['flowerbed', 7, -8, 6.2, 5.2, .42, 0],
+  ['flowerbed', -7, 8, 6.2, 5.2, .42, 0],
+  ['flowerbed', 7, 8, 6.2, 5.2, .42, 0],
+  ['grass', -7, -8, 5.5, 4.5, .08, .02],
+  ['grass', 7, -8, 5.5, 4.5, .08, .02],
+  ['grass', -7, 8, 5.5, 4.5, .08, .02],
+  ['grass', 7, 8, 5.5, 4.5, .08, .02],
+
+  // Fonte/lago central com borda baixa e água.
+  ['stone', 0, -1.35, 4.8, .35, .55],
+  ['stone', 0, 1.35, 4.8, .35, .55],
+  ['stone', -2.25, 0, .35, 2.4, .55],
+  ['stone', 2.25, 0, .35, 2.4, .55],
+  ['water', 0, 0, 4.1, 2.2, .08, .48],
+  ['stone', 0, 0, .35, .35, .75, .55],
+
+  // Igreja luterana ao norte: nave clara, torre e telhado escuro.
+  ['plaster', -5, -18, 12, .8, 5.2],
+  ['plaster', -10.6, -14.5, .8, 7, 5.2],
+  ['plaster', .6, -14.5, .8, 7, 5.2],
+  ['plaster', -5, -11, 12, .8, 5.2],
+  ['roof', -5, -14.5, 12.8, 7.8, .55, 5.15],
+  ['plaster', -5, -18.5, 3.2, 3.2, 10],
+  ['roof', -5, -18.5, 3.8, 3.8, .8, 10],
+  ['iron', -5, -18.5, .18, .18, 1.5, 10.8],
+  // Escadaria e entrada frontal da igreja.
+  ['stone', -5, -10.2, 5.5, 1.5, .25],
+  ['stone', -5, -9.3, 4.2, 1.1, .2, .25],
+
+  // Termômetro alto, monumento e relógio de sol.
+  ['iron', -15.5, -2, .45, .45, 5.2],
+  ['plaster', -15.5, -2, .62, .62, .25, 5.2],
+  ['stone', 15, 3, 1.5, 1.5, 1.1],
+  ['plaster', 15, 3, .5, .5, 1.8, 1.1],
+  ['stone', 15, 10, 2.2, 2.2, .28],
+  ['iron', 15, 10, .12, .12, 1.2, .28],
+
+  // Bancos, postes e pequenos elementos de praça.
+  ['wood', -16, 9, 2.2, .55, .55],
+  ['wood', 16, -8, 2.2, .55, .55],
+  ['wood', -16, -9, 2.2, .55, .55],
+  ['wood', 16, 9, 2.2, .55, .55],
+  ['iron', -18, 0, .22, .22, 3.2],
+  ['iron', 18, 0, .22, .22, 3.2],
+  ['iron', 0, 18, .22, .22, 3.2],
+
+  // Limites baixos e fachadas discretas ao redor da pracinha.
+  ['plaster', -21, 0, .6, 42, 2.4],
+  ['plaster', 21, 0, .6, 42, 2.4],
+  ['plaster', 0, 21, 42, .6, 2.4],
+  ['plaster', -15, -21, 12, .6, 2.4],
+  ['plaster', 9, -21, 18, .6, 2.4]
+];
+const PLAZA_SPAWNS = [
+  [-18, -15], [18, -15], [-18, 15], [18, 15],
+  [-18, 7], [18, -7], [-7, 18], [7, 18],
+  [-7, -4], [7, 4], [-17, -4], [17, 4]
+];
+
+  pracinha: { name: 'Praça de Domingos Martins', blocks: plazaBlocks, walls: [], spawns: PLAZA_SPAWNS, sky: 0x9fb4c0, ground: '#66845a' },
   oasis: { name: 'Oásis do Canyon', blocks: OASIS_BLOCKS, walls: [], spawns: OASIS_SPAWNS, sky: 0xd9b982, ground: '#b99562' }
 };
 export const DEFAULT_MAP = 'arena';

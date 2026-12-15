@@ -127,7 +127,15 @@ const styles = {
   sandbag: ['#9c8a5c', bricks, 1.2],
   metal: ['#596568', metal, 1.4],
   warehouse: ['#3d484b', warehouse, 2.2],
-  warning: ['#242727', warning, 1.2]
+  warning: ['#242727', warning, 1.2],
+  paving: ['#aaa69a', concrete, 2],
+  grass: ['#56734c', ground, 2],
+  flowerbed: ['#71834b', ground, 1],
+  plaster: ['#e2ded0', concrete, 2],
+  roof: ['#51443c', bricks, 1.6],
+  wood: ['#79583a', crate, 1.4],
+  water: ['#4e9ba6', ground, 2],
+  iron: ['#252a2a', metal, 1.4]
 };
 
 const materials = new Map();
