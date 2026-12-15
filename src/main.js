@@ -893,15 +893,15 @@ function skateRampHeight(position) {
   if (currentMap !== 'pracinha') return null;
   const scale = 1.35;
   const cx = -17.2 * scale, cz = -7.0 * scale;
-  const halfWidth = (10.8 - .5) / 2;
-  const halfLength = (12.0 - .5) / 2;
-  const flatHalf = 1.7;
+  const halfWidth = (8.4 - .5) / 2;
+  const halfLength = (9.4 - .5) / 2;
+  const flatHalf = 1.35;
   const radius = halfLength / 2 - flatHalf;
   const dx = Math.abs(position.x - cx);
   const dz = Math.abs(position.z - cz);
   if (dx > halfWidth - .12 || dz > halfLength) return null;
   const t = Math.max(0, Math.min(radius, dz - flatHalf));
-  return .12 + .16 + 2.05 * (1 - Math.sqrt(Math.max(0, 1 - (t / radius) ** 2)));
+  return .12 + .16 + 1.65 * (1 - Math.sqrt(Math.max(0, 1 - (t / radius) ** 2)));
 }
 
 // Altura do chão ou do topo de bloco sob os pés

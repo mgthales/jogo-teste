@@ -296,6 +296,14 @@ export function buildMap(scene, solids, key) {
 
     // Placa informativa frontal no corpo central.
     add(new THREE.BoxGeometry(.72, .48, .035), concreteMat, 0, 2.82, .795);
+    // Colisor da cobertura da bica: permite subir e caminhar sobre o telhado.
+    const roofCollider = new THREE.Mesh(
+      new THREE.BoxGeometry(8.6, .18, 6.8),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    roofCollider.position.set(0, 4.18, 0);
+    group.add(roofCollider);
+    solids.push(roofCollider);
     group.add(details);
   }
   // Quadra cercada ao lado da Biquinha, inspirada na foto enviada.
@@ -486,7 +494,7 @@ export function buildMap(scene, solids, key) {
     const skateConcrete = new THREE.MeshLambertMaterial({ color: 0xaaa99f });
     const coping = new THREE.MeshLambertMaterial({ color: 0x555b5d });
     const skateX = -17.2 * layoutScale, skateZ = -7.0 * layoutScale;
-    const skateW = 10.8, skateD = 12.0;
+    const skateW = 8.4, skateD = 9.4;
     const addSkate = (geometry, mat, x, y, z, parent = skate) => {
       const mesh = new THREE.Mesh(geometry, mat);
       mesh.position.set(x, y, z);
@@ -501,7 +509,7 @@ export function buildMap(scene, solids, key) {
     const halfLength = skateD - .5;
     const flatHalf = 1.7;
     const transitionRadius = (halfLength / 2) - flatHalf;
-    const topHeight = 2.05;
+    const topHeight = 1.65;
     const rows = 48, cols = 12;
     const vertices = [], indices = [];
     for (let iz = 0; iz <= rows; iz++) {
