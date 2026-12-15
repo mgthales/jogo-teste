@@ -177,11 +177,49 @@ export function buildMap(scene, solids, key) {
   scene.fog.color.set(sky);
 
   const floorTexture = texture(groundColor, ground);
-  const floorSize = key === 'pracinha' ? 120 : 90;
-  floorTexture.repeat.set(key === 'pracinha' ? 32 : 24, key === 'pracinha' ? 32 : 24);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(floorSize, floorSize), new THREE.MeshLambertMaterial({ map: floorTexture }));
-  floor.rotation.x = -Math.PI / 2;
-  group.add(floor);
+  floorTexture.repeat.set(key === 'pracinha' ? 20 : 24, key === 'pracinha' ? 20 : 24);
+  if (key === 'pracinha') {
+    // Contorno orgânico do terreno: a praça deixa de ser um quadrado fechado
+    // e acompanha os recuos das ruas e calçadas do entorno.
+    const makePolygon = (points, y, mat, target = group) => {
+      const shape = new THREE.Shape();
+      shape.moveTo(points[0][0], points[0][1]);
+      for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+      shape.closePath();
+      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = y;
+      target.add(mesh);
+      return mesh;
+    };
+    const terrain = [
+      [-29,-34],[-13,-37],[4,-36],[17,-33],[31,-27],[36,-14],
+      [34,1],[38,15],[31,29],[17,34],[2,32],[-12,36],
+      [-27,29],[-34,16],[-32,2],[-37,-13]
+    ];
+    makePolygon(terrain, -.16, new THREE.MeshLambertMaterial({ map: floorTexture, side: THREE.DoubleSide }));
+
+    // Ruas contornando a praça, com passeios de concreto em vez de um muro quadrado.
+    const asphaltMat = new THREE.MeshLambertMaterial({ color: 0x45494a, side: THREE.DoubleSide });
+    const sidewalkMat = new THREE.MeshLambertMaterial({ color: 0xb9b6ad, side: THREE.DoubleSide });
+    makePolygon([[-35,-38],[-13,-41],[7,-40],[22,-37],[36,-31],[39,-27],[32,-25],[17,-30],[3,-33],[-14,-34],[-31,-31]], -.22, asphaltMat);
+    makePolygon([[34,-27],[40,-25],[42,-10],[40,7],[43,21],[36,34],[30,31],[35,17],[32,1],[34,-14]], -.22, asphaltMat);
+    makePolygon([[-32,-31],[-14,-34],[3,-33],[17,-30],[32,-25],[30,-23],[16,-27],[2,-30],[-14,-31],[-31,-28]], -.10, sidewalkMat);
+    makePolygon([[32,-25],[35,-23],[37,-9],[35,7],[38,20],[32,30],[29,28],[34,17],[31,1],[33,-13]], -.10, sidewalkMat);
+
+    // Patamares suaves de calçada para quebrar o aspecto de arena plana.
+    const stepMat = new THREE.MeshLambertMaterial({ color: 0xaaa69d });
+    const terrace = new THREE.Mesh(new THREE.BoxGeometry(23, .18, 1.25), stepMat);
+    terrace.position.set(-1.0, -.035, -17.0);
+    group.add(terrace);
+    const terrace2 = new THREE.Mesh(new THREE.BoxGeometry(1.15, .18, 19), stepMat);
+    terrace2.position.set(18.5, -.035, 2.0);
+    group.add(terrace2);
+  } else {
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshLambertMaterial({ map: floorTexture }));
+    floor.rotation.x = -Math.PI / 2;
+    group.add(floor);
+  }
 
   for (const [type, x, z, w, d, h, base = 0] of [...mapWalls, ...blocks]) {
     let geometry;

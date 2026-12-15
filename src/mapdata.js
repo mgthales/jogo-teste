@@ -211,11 +211,6 @@ const plazaBlocks = [
   ['iron', 0, 18, .2, .2, 3.4],
 
   // Construções baixas e muros do entorno, com entradas largas.
-  ['plaster', -21, 0, .6, 42, 2.5],
-  ['plaster', 21, 0, .6, 42, 2.5],
-  ['plaster', 0, 21, 42, .6, 2.5],
-  ['plaster', -15, -21, 12, .6, 2.5],
-  ['plaster', 9, -21, 18, .6, 2.5],
   // Coberturas baixas para criar rotas alternativas e proteção.
   ['stone', -14, -14, 4.5, 1.0, 1.2],
 ];
