@@ -187,19 +187,14 @@ const plazaBlocks = [
   ['paving', 0, 0, 6, 42, .14, -.12],
   ['paving', 0, 0, 42, 6, .14, -.12],
   ['paving', -12, 0, 3.2, 30, .14, -.12],
-  ['paving', 12, 0, 3.2, 30, .14, -.12],
   ['paving', 0, -12, 26, 2.8, .14, -.12],
   ['paving', 0, 12, 26, 2.8, .14, -.12],
 
   // Jardins e canteiros nas laterais, deixando rotas abertas para combate.
   ['flowerbed', -7, -8, 6.5, 5.5, .38, 0],
-  ['flowerbed', 7, -8, 6.5, 5.5, .38, 0],
   ['flowerbed', -7, 8, 6.5, 5.5, .38, 0],
-  ['flowerbed', 7, 8, 6.5, 5.5, .38, 0],
   ['grass', -7, -8, 5.8, 4.8, .08, .03],
-  ['grass', 7, -8, 5.8, 4.8, .08, .03],
   ['grass', -7, 8, 5.8, 4.8, .08, .03],
-  ['grass', 7, 8, 5.8, 4.8, .08, .03],
 
   // Bica central conforme a referência: pedestal de concreto e grande cobertura
   // quadrada, sustentada por um único corpo central robusto.
@@ -210,13 +205,9 @@ const plazaBlocks = [
 
   // Bancos de praça, floreiras e pequenos canteiros periféricos.
   ['wood', -16, 8, 2.4, .65, .58],
-  ['wood', 16, -8, 2.4, .65, .58],
   ['wood', -16, -9, 2.4, .65, .58],
-  ['wood', 16, 9, 2.4, .65, .58],
   ['flowerbed', -17, 0, 3.2, 4.2, .42],
-  ['flowerbed', 17, 0, 3.2, 4.2, .42],
   ['iron', -18, 0, .2, .2, 3.4],
-  ['iron', 18, 0, .2, .2, 3.4],
   ['iron', 0, 18, .2, .2, 3.4],
 
   // Construções baixas e muros do entorno, com entradas largas.
@@ -227,9 +218,6 @@ const plazaBlocks = [
   ['plaster', 9, -21, 18, .6, 2.5],
   // Coberturas baixas para criar rotas alternativas e proteção.
   ['stone', -14, -14, 4.5, 1.0, 1.2],
-  ['stone', 14, 14, 4.5, 1.0, 1.2],
-  ['wood', -14, 14, 2.4, .65, .9],
-  ['wood', 14, -14, 2.4, .65, .9]
 ];
 const PLAZA_SPAWNS = [
   [-18, -15], [18, -15], [-18, 15], [18, 15],

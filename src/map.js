@@ -258,6 +258,94 @@ export function buildMap(scene, solids, key) {
     add(new THREE.BoxGeometry(.72, .48, .035), concreteMat, 0, 2.82, .795);
     group.add(details);
   }
+  // Quadra cercada ao lado da Biquinha, inspirada na foto enviada.
+  // A estrutura é decorativa e não adiciona colisores invisíveis.
+  if (key === 'pracinha') {
+    const court = new THREE.Group();
+    const turf = new THREE.MeshLambertMaterial({ color: 0x397d55 });
+    const asphalt = new THREE.MeshLambertMaterial({ color: 0xaaa99f });
+    const blue = new THREE.MeshLambertMaterial({ color: 0x176bba });
+    const blueLight = new THREE.MeshLambertMaterial({ color: 0x398bd0 });
+    const white = new THREE.MeshBasicMaterial({ color: 0xf0eee3 });
+    const netMat = new THREE.LineBasicMaterial({ color: 0x9bb6bb, transparent: true, opacity: .72 });
+    const add = (geometry, mat, x, y, z, parent = court) => {
+      const mesh = new THREE.Mesh(geometry, mat);
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      return mesh;
+    };
+
+    const cx = 13.35, cz = 0, width = 14.2, depth = 20.0;
+    // Piso esportivo verde, com faixa externa de concreto.
+    add(new THREE.BoxGeometry(width + .8, .16, depth + .8), asphalt, cx, .02, cz);
+    add(new THREE.BoxGeometry(width, .10, depth), turf, cx, .15, cz);
+    // Linhas da quadra e círculo central.
+    const line = (x, z, w, d) => add(new THREE.BoxGeometry(w, .018, d), white, x, .21, z);
+    line(cx, cz - depth/2 + .12, width, .055);
+    line(cx, cz + depth/2 - .12, width, .055);
+    line(cx - width/2 + .12, cz, .055, depth);
+    line(cx + width/2 - .12, cz, .055, depth);
+    line(cx, cz, width, .045);
+    const circle = new THREE.Mesh(new THREE.TorusGeometry(1.65, .035, 6, 48), white);
+    circle.rotation.x = Math.PI / 2;
+    circle.position.set(cx, .225, cz);
+    court.add(circle);
+    for (const z of [cz - depth/2 + 2.8, cz + depth/2 - 2.8]) {
+      line(cx, z, 5.4, .04);
+      line(cx - 2.7, z + (z < cz ? 1.35 : -1.35), .04, 2.7);
+      line(cx + 2.7, z + (z < cz ? 1.35 : -1.35), .04, 2.7);
+    }
+
+    // Alambrado alto: postes azuis, travessas e malha metálica em grade.
+    const xL = cx - width/2 - .35, xR = cx + width/2 + .35;
+    const zF = cz - depth/2 - .35, zB = cz + depth/2 + .35;
+    const fenceH = 3.45;
+    const post = (x,z,h=fenceH) => add(new THREE.BoxGeometry(.13,h,.13), blue, x, h/2 + .24, z);
+    const railX = (z,y) => add(new THREE.BoxGeometry(width + .7,.10,.10), blueLight,cx,y,z);
+    const railZ = (x,y) => add(new THREE.BoxGeometry(.10,.10,depth + .7), blueLight,x,y,cz);
+    for (let x=xL; x<=xR+.01; x+=2.35) { post(x,zF); post(x,zB); }
+    for (let z=zF; z<=zB+.01; z+=2.5) { post(xL,z); post(xR,z); }
+    for (const y of [ .32, 1.85, 3.62 ]) {
+      railX(zF,y); railX(zB,y); railZ(xL,y); railZ(xR,y);
+    }
+
+    // Malha de alambrado em painéis, com fios verticais e horizontais.
+    const segments = [];
+    const wirePanel = (x1,z1,x2,z2) => {
+      const horizontal = Math.abs(x2-x1) > Math.abs(z2-z1);
+      const length = horizontal ? Math.abs(x2-x1) : Math.abs(z2-z1);
+      const steps = Math.ceil(length/.42);
+      for(let i=0;i<=steps;i++) {
+        const t=i/steps;
+        const x=x1+(x2-x1)*t, z=z1+(z2-z1)*t;
+        segments.push(x,.35,z, x,3.55,z);
+      }
+      for(let y=.42;y<=3.5;y+=.42) segments.push(x1,y,z1,x2,y,z2);
+    };
+    wirePanel(xL,zF,xR,zF); wirePanel(xL,zB,xR,zB);
+    wirePanel(xL,zF,xL,zB); wirePanel(xR,zF,xR,zB);
+    const wireGeo = new THREE.BufferGeometry();
+    wireGeo.setAttribute('position',new THREE.Float32BufferAttribute(segments,3));
+    court.add(new THREE.LineSegments(wireGeo,netMat));
+
+    // Portão de entrada frontal com duas folhas e puxadores.
+    const gateZ = zF;
+    for (const x of [cx-.85,cx+.85]) {
+      add(new THREE.BoxGeometry(.07,2.25,.08),blue,x,.24+1.125,gateZ-.04);
+    }
+    add(new THREE.BoxGeometry(1.7,.07,.08),blue,cx,2.46,gateZ-.04);
+    add(new THREE.BoxGeometry(.08,.42,.08),blueLight,cx,1.3,gateZ-.13);
+
+    // Traves pequenas nas extremidades da quadra.
+    for (const z of [cz-depth/2+1.0,cz+depth/2-1.0]) {
+      add(new THREE.BoxGeometry(2.4,1.65,.10),white,cx,.24+.825,z);
+      for (const x of [cx-1.2,cx+1.2]) add(new THREE.BoxGeometry(.10,1.75,.10),white,x,1.115,z);
+      add(new THREE.BoxGeometry(2.5,.10,.10),white,cx,1.99,z);
+    }
+
+    group.add(court);
+  }
+
   scene.add(group);
   group.updateMatrixWorld(true);
 }
