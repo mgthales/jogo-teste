@@ -224,9 +224,20 @@ function scout() {
   profile(g, [[-.06, -.045], [.025, -.045], [-.015, -.19], [-.11, -.17]], .048, POLYMER);
   tube(g, .38, .005, .012, .42, STEEL);
   tube(g, .62, .005, .016, .055, BLACK);
-  tube(g, .04, .105, .035, .22, DARK);
-  tube(g, .04, .105, .043, .045, STEEL);
-  tube(g, .04, .105, .043, .045, STEEL).position.z -= .18;
+  // Luneta vazada: o tubo sólido anterior bloqueava a câmera ao mirar.
+  const scope = new THREE.Mesh(
+    new THREE.CylinderGeometry(.035, .035, .22, 16, 1, true),
+    mat(DARK)
+  );
+  scope.position.set(0, .105, -.04);
+  scope.rotation.x = Math.PI / 2;
+  g.add(scope);
+  for (const z of [.07, -.15]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.035, .006, 8, 20), mat(STEEL));
+    ring.position.set(0, .105, z);
+    ring.rotation.x = Math.PI / 2;
+    g.add(ring);
+  }
   block(g, .04, .145, .23, .018, .035, BLACK);
   block(g, .02, .072, .12, .018, .075, DARK);
   block(g, .12, .07, .09, .018, .07, DARK);
