@@ -892,7 +892,7 @@ function collide(position, playerEyeHeight = EYE) {
 function skateRampHeight(position) {
   if (currentMap !== 'pracinha') return null;
   const scale = 1.35;
-  const cx = -6.0 * scale, cz = -7.0 * scale;
+  const cx = -17.2 * scale, cz = -7.0 * scale;
   const halfWidth = (10.8 - .5) / 2;
   const halfLength = (12.0 - .5) / 2;
   const flatHalf = 1.7;

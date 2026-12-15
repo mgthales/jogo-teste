@@ -417,7 +417,7 @@ export function buildMap(scene, solids, key) {
     const blueRail = new THREE.MeshLambertMaterial({ color: 0x4b9bc4 });
     const concrete = new THREE.MeshLambertMaterial({ color: 0xbab6aa });
 
-    const sx = -17.2 * layoutScale, sz = -7.0 * layoutScale;
+    const sx = -6.0 * layoutScale, sz = -7.0 * layoutScale;
     const sw = 10.2, sd = 11.5;
     const add = (geometry, mat, x, y, z, parent = social) => {
       const mesh = new THREE.Mesh(geometry, mat);
@@ -485,7 +485,7 @@ export function buildMap(scene, solids, key) {
     const skate = new THREE.Group();
     const skateConcrete = new THREE.MeshLambertMaterial({ color: 0xaaa99f });
     const coping = new THREE.MeshLambertMaterial({ color: 0x555b5d });
-    const skateX = -6.0 * layoutScale, skateZ = -7.0 * layoutScale;
+    const skateX = -17.2 * layoutScale, skateZ = -7.0 * layoutScale;
     const skateW = 10.8, skateD = 12.0;
     const addSkate = (geometry, mat, x, y, z, parent = skate) => {
       const mesh = new THREE.Mesh(geometry, mat);
