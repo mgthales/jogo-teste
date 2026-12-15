@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAPS, WALLS } from './mapdata.js';
+import { MAPS, WALLS, MAP_LAYOUT_SCALE } from './mapdata.js';
 
 // Texturas desenhadas em canvas: não precisam de arquivos externos
 function texture(base, draw) {
@@ -172,12 +172,14 @@ export function buildMap(scene, solids, key) {
   solids.length = 0;
   const { blocks, sky, ground: groundColor } = MAPS[key];
   const mapWalls = MAPS[key].walls ?? WALLS;
+  const layoutScale = MAP_LAYOUT_SCALE[key] ?? 1;
   scene.background.set(sky);
   scene.fog.color.set(sky);
 
   const floorTexture = texture(groundColor, ground);
-  floorTexture.repeat.set(24, 24);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshLambertMaterial({ map: floorTexture }));
+  const floorSize = key === 'pracinha' ? 120 : 90;
+  floorTexture.repeat.set(key === 'pracinha' ? 32 : 24, key === 'pracinha' ? 32 : 24);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(floorSize, floorSize), new THREE.MeshLambertMaterial({ map: floorTexture }));
   floor.rotation.x = -Math.PI / 2;
   group.add(floor);
 
@@ -205,7 +207,7 @@ export function buildMap(scene, solids, key) {
     // Geometrias customizadas (ex.: telhado triangular) podem não ter UVs de BoxGeometry.
     if (size && geometry.attributes.uv) tile(geometry, w, h, d, size);
     const mesh = new THREE.Mesh(geometry, material(type));
-    mesh.position.set(x, base + h / 2, z);
+    mesh.position.set(x * layoutScale, base + h / 2, z * layoutScale);
     group.add(mesh);
     solids.push(mesh);
   }
@@ -275,7 +277,7 @@ export function buildMap(scene, solids, key) {
       return mesh;
     };
 
-    const cx = 13.0, cz = 0, width = 11.0, depth = 15.0;
+    const cx = 13.0 * layoutScale, cz = 0, width = 11.0, depth = 15.0;
     // Piso esportivo verde, com faixa externa de concreto.
     add(new THREE.BoxGeometry(width + .8, .16, depth + .8), asphalt, cx, .02, cz);
     add(new THREE.BoxGeometry(width, .10, depth), turf, cx, .15, cz);

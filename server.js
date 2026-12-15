@@ -4,7 +4,7 @@ import { WebSocketServer } from 'ws';
 import { randomUUID } from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { DEFAULT_MAP, MAPS } from './src/mapdata.js';
+import { DEFAULT_MAP, MAPS, MAP_LAYOUT_SCALE } from './src/mapdata.js';
 import { EYE, nearestFree, setWorldMap, traceShot } from './server/world.js';
 import { BOT_NAMES, DIFFICULTIES, createBotState, onBotDamaged, onShotHeard, resetBotState, updateBot } from './server/bots.js';
 
@@ -52,7 +52,8 @@ const botList=()=>[...players.values()].filter(p=>p.bot);
 // Em equipes, cada time nasce do seu lado do mapa (azul em z<0, laranja em z>0)
 function spawnPoint(self){
   const foes=[...players.values()].filter(p=>p!==self&&!p.dead&&(!self||enemies(self,p)));
-  const spawns=MAPS[game.map].spawns;
+  const scale=MAP_LAYOUT_SCALE[game.map] ?? 1;
+  const spawns=MAPS[game.map].spawns.map(([x,z])=>[x*scale,z*scale]);
   const side=teamMode()&&self?.team?spawns.filter(([,z])=>self.team==='A'?z<0:z>0):spawns;
   const ranked=side.map(([x,z])=>({x,z,y:0,safety:Math.min(99,...foes.map(p=>Math.hypot(p.x-x,p.z-z)))+Math.random()}))
     .sort((a,b)=>b.safety-a.safety);

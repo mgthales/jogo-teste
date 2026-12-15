@@ -233,4 +233,5 @@ export const MAPS = {
   pracinha: { name: 'Praça da Biquinha', blocks: plazaBlocks, walls: [], spawns: PLAZA_SPAWNS, sky: 0x9fb4c0, ground: '#66845a' },
   oasis: { name: 'Oásis do Canyon', blocks: OASIS_BLOCKS, walls: [], spawns: OASIS_SPAWNS, sky: 0xd9b982, ground: '#b99562' }
 };
+export const MAP_LAYOUT_SCALE = { pracinha: 1.35 };
 export const DEFAULT_MAP = 'arena';

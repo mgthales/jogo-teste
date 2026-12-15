@@ -1,5 +1,5 @@
 // Geometria do mapa no servidor: traçado de tiros, hitboxes e grade de navegação dos bots.
-import { DEFAULT_MAP, MAPS, WALLS } from '../src/mapdata.js';
+import { DEFAULT_MAP, MAPS, WALLS, MAP_LAYOUT_SCALE } from '../src/mapdata.js';
 
 export const EYE = 1.7;
 export const RANGE = 110;
@@ -74,16 +74,21 @@ export function lineOfSight(from, to) {
 
 // ---------- Grade de navegação (os bots não pulam: todo bloco é obstáculo) ----------
 export const CELL = .5;
-const HALF = 21;
-const N = Math.round(HALF * 2 / CELL) + 1;
+let HALF = 21;
+let N = Math.round(HALF * 2 / CELL) + 1;
 const MARGIN = .42;
-const blocked = new Uint8Array(N * N);
+let blocked = new Uint8Array(N * N);
 
 // Troca o mapa usado nos tiros e refaz a grade de navegação
 export function setWorldMap(key) {
-  BOXES = [...WALLS, ...MAPS[key].blocks].map(([, x, z, w, d, h, base = 0]) => ({
-    min: [x - w / 2, base, z - d / 2],
-    max: [x + w / 2, base + h, z + d / 2]
+  const scale = MAP_LAYOUT_SCALE[key] ?? 1;
+  const mapWalls = MAPS[key].walls ?? WALLS;
+  HALF = key === 'pracinha' ? 30 : 21;
+  N = Math.round(HALF * 2 / CELL) + 1;
+  blocked = new Uint8Array(N * N);
+  BOXES = [...mapWalls, ...MAPS[key].blocks].map(([, x, z, w, d, h, base = 0]) => ({
+    min: [x * scale - w / 2, base, z * scale - d / 2],
+    max: [x * scale + w / 2, base + h, z * scale + d / 2]
   }));
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
