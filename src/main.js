@@ -218,8 +218,12 @@ function equipVisualWeapon(type) {
 
 function updateEconomyHud() {
   document.querySelector('#money').style.display = gameMode === 'mata-pombo' ? 'none' : '';
-  document.querySelector('#money').textContent = '
-
+  document.querySelector('#money').textContent = '$' + money.toLocaleString('pt-BR');
+  document.querySelector('#shop-balance').textContent = '$' + money.toLocaleString('pt-BR');
+  document.querySelector('#ammo').textContent = currentWeapon === 'knife' ? 'CORPO A CORPO' : `${ammo} / ${reserve}`;
+  document.querySelector('#weapon-name').textContent = weaponInfo[currentWeapon]?.name || currentWeapon.toUpperCase();
+  equipVisualWeapon(currentWeapon);
+}
 function updateShop() {
   document.querySelectorAll('[data-buy]').forEach((button) => {
     const key = button.dataset.buy;
