@@ -322,7 +322,9 @@ export function buildMap(scene, solids, key) {
       }
       for(let y=.42;y<=3.5;y+=.42) segments.push(x1,y,z1,x2,y,z2);
     };
-    wirePanel(xL,zF,xR,zF); wirePanel(xL,zB,xR,zB);
+    // Deixa o vão central livre para o portão de entrada.
+    wirePanel(xL,zF,cx-.9,zF); wirePanel(cx+.9,zF,xR,zF);
+    wirePanel(xL,zB,xR,zB);
     wirePanel(xL,zF,xL,zB); wirePanel(xR,zF,xR,zB);
     const wireGeo = new THREE.BufferGeometry();
     wireGeo.setAttribute('position',new THREE.Float32BufferAttribute(segments,3));
