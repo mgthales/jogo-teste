@@ -1075,6 +1075,8 @@ function updateWeapon(dt) {
   if (flash.visible) flash.rotation.z = Math.random() * Math.PI;
 
   const crosshair = document.querySelector('.crosshair');
+  // No Mata-Pombo, a mira central só aparece quando o jogador está mirando.
+  crosshair.style.display = gameMode === 'mata-pombo' && aim <= .5 ? 'none' : '';
   crosshair.classList.toggle('aiming', aim > .5);
   crosshair.style.setProperty('--spread', 1 + currentSpread() * 18);
 }
