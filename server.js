@@ -40,7 +40,7 @@ const round={number:1,endsAt:Date.now()+ROUND_MS,over:null,timer:null};
 const game={mode:'ffa',map:DEFAULT_MAP,teamKills:{A:0,B:0}};
 const teamMode=()=>game.mode==='tdm';
 const mataPomboMode=()=>game.mode==='mata-pombo';
-const allowedWeapons=()=>mataPomboMode()?new Set(['knife','scout']):new Set(Object.keys(WEAPONS));
+const allowedWeapons=()=>mataPomboMode()?new Set(['knife','scout']):new Set(Object.keys(WEAPONS).filter(key=>key!=='scout'));
 const enemies=(a,b)=>a!==b&&(!teamMode()||a.team!==b.team);
 const killLimit=()=>teamMode()?TEAM_KILL_LIMIT:KILL_LIMIT;
 const bots={difficulty:'normal'};
@@ -80,6 +80,7 @@ function startReload(p){
 }
 function buyWeapon(p,key){
   if(mataPomboMode())return'Neste modo, use apenas a SSG 08 e a faca.';
+  if(key==='scout')return'A SSG 08 só está disponível no modo Mata-Pombo.';
   const weapon=Object.hasOwn(WEAPONS,key)?WEAPONS[key]:null;
   if(!weapon)return'Arma inválida.';
   if(p.ownedWeapons.has(key))return'Você já possui essa arma.';
@@ -227,7 +228,7 @@ function setMatch(mode,map,by){
     game.mode=mode;
     for(const p of players.values())p.team=null;
     rebalance();
-    if(by)feed(`${by} mudou o modo para ${mode==='tdm'?'equipes':'todos contra todos'}. Novo round!`);
+    if(by)feed(`${by} mudou o modo para ${mode==='tdm'?'equipes':mode==='mata-pombo'?'Mata-Pombo':'todos contra todos'}. Novo round!`);
   }
   round.number--;startRound(); // começa do zero com o novo modo/mapa
   return true;
@@ -263,7 +264,7 @@ let lastBotTick=Date.now();
 setInterval(()=>{
   const now=Date.now(),dt=Math.min(.1,(now-lastBotTick)/1000);lastBotTick=now;
   if(round.over)return;
-  botApi.players=[...players.values()];botApi.difficulty=bots.difficulty;
+  botApi.players=[...players.values()];botApi.difficulty=bots.difficulty;botApi.mataPombo=mataPomboMode();
   for(const bot of botList())if(!bot.dead)updateBot(bot,botApi,now,dt);
 },30);
 
