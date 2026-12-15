@@ -888,6 +888,22 @@ function collide(position, playerEyeHeight = EYE) {
   }
 }
 
+// Altura da superfície curva do half-pipe na posição do jogador.
+function skateRampHeight(position) {
+  if (currentMap !== 'pracinha') return null;
+  const scale = 1.35;
+  const cx = -6.0 * scale, cz = -7.0 * scale;
+  const halfWidth = (10.8 - .5) / 2;
+  const halfLength = (12.0 - .5) / 2;
+  const flatHalf = 1.7;
+  const radius = halfLength / 2 - flatHalf;
+  const dx = Math.abs(position.x - cx);
+  const dz = Math.abs(position.z - cz);
+  if (dx > halfWidth - .12 || dz > halfLength) return null;
+  const t = Math.max(0, Math.min(radius, dz - flatHalf));
+  return .12 + .16 + 2.05 * (1 - Math.sqrt(Math.max(0, 1 - (t / radius) ** 2)));
+}
+
 // Altura do chão ou do topo de bloco sob os pés
 function groundAt(position, feet) {
   let ground = 0;
@@ -895,6 +911,8 @@ function groundAt(position, feet) {
     const o = overlap(solid, position);
     if (o && o.top <= feet + STEP) ground = Math.max(ground, o.top);
   }
+  const ramp = skateRampHeight(position);
+  if (ramp !== null) ground = Math.max(ground, ramp);
   return ground;
 }
 
@@ -913,15 +931,21 @@ function update(dt) {
   if (keys.KeyA) move.sub(right);
   moving = move.lengthSq() > 0;
   if (moving) move.normalize().multiplyScalar(((gameMode === 'mata-pombo' ? 7.2 : 6) - aim * (gameMode === 'mata-pombo' ? 1.2 : 2.8)) * (crouching ? .48 : 1) * dt);
+  const wasGrounded = onGround;
   camera.position.add(move);
   camera.position.x = THREE.MathUtils.clamp(camera.position.x, -21, 21);
   camera.position.z = THREE.MathUtils.clamp(camera.position.z, -21, 21);
   collide(camera.position, eyeHeight);
   const feet = camera.position.y - eyeHeight;
   const ground = groundAt(camera.position, feet);
-  velocityY -= (gameMode === 'mata-pombo' ? 5.2 : 14) * dt;
-  camera.position.y += velocityY * dt;
-  onGround = camera.position.y - eyeHeight <= ground;
+  if (wasGrounded && ground > 0) {
+    camera.position.y = ground + eyeHeight;
+    velocityY = 0;
+  } else {
+    velocityY -= (gameMode === 'mata-pombo' ? 5.2 : 14) * dt;
+    camera.position.y += velocityY * dt;
+  }
+  onGround = camera.position.y - eyeHeight <= ground + .015;
   if (onGround) {
     camera.position.y = ground + eyeHeight;
     velocityY = 0;

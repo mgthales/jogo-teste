@@ -379,7 +379,7 @@ export function buildMap(scene, solids, key) {
     const blueRail = new THREE.MeshLambertMaterial({ color: 0x4b9bc4 });
     const concrete = new THREE.MeshLambertMaterial({ color: 0xbab6aa });
 
-    const sx = -6.0 * layoutScale, sz = -7.0 * layoutScale;
+    const sx = -17.2 * layoutScale, sz = -7.0 * layoutScale;
     const sw = 10.2, sd = 11.5;
     const add = (geometry, mat, x, y, z, parent = social) => {
       const mesh = new THREE.Mesh(geometry, mat);
@@ -445,7 +445,7 @@ export function buildMap(scene, solids, key) {
     const skate = new THREE.Group();
     const skateConcrete = new THREE.MeshLambertMaterial({ color: 0xaaa99f });
     const coping = new THREE.MeshLambertMaterial({ color: 0x555b5d });
-    const skateX = -17.2 * layoutScale, skateZ = -7.0 * layoutScale;
+    const skateX = -6.0 * layoutScale, skateZ = -7.0 * layoutScale;
     const skateW = 10.8, skateD = 12.0;
     const addSkate = (geometry, mat, x, y, z, parent = skate) => {
       const mesh = new THREE.Mesh(geometry, mat);
@@ -497,19 +497,17 @@ export function buildMap(scene, solids, key) {
         coping, skateX, .12 + topHeight + .16, skateZ + z)
         .rotation.z = Math.PI / 2;
     }
-    // Laterais fechadas do half-pipe, acompanhando a altura das transições.
+    // Paredes laterais altas e contínuas do half-pipe.
     for (const x of [-halfWidth/2, halfWidth/2]) {
-      addSkate(new THREE.BoxGeometry(.16,1.15,halfLength),skateConcrete,
-        skateX+x,.72,skateZ);
+      const wall = addSkate(new THREE.BoxGeometry(.24, topHeight + .35, halfLength),
+        skateConcrete, skateX + x, (topHeight + .35)/2 + .12, skateZ);
+      const wallCollider = new THREE.Mesh(new THREE.BoxGeometry(.24, topHeight + .35, halfLength),
+        new THREE.MeshBasicMaterial({ transparent:true, opacity:0, depthWrite:false }));
+      wallCollider.position.copy(wall.position);
+      group.add(wallCollider);
+      solids.push(wallCollider);
     }
-    // Colisão simplificada da área de skate para não atravessar o piso.
-    const skateCollider = new THREE.Mesh(
-      new THREE.BoxGeometry(skateW,.28,skateD),
-      new THREE.MeshBasicMaterial({ transparent:true, opacity:0, depthWrite:false })
-    );
-    skateCollider.position.set(skateX,.02,skateZ);
-    group.add(skateCollider);
-    solids.push(skateCollider);
+    // Superfície de rolamento tratada por groundAt no cliente.
     group.add(skate);
   }
 
