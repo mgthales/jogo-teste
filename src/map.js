@@ -434,16 +434,18 @@ export function buildMap(scene, solids, key) {
     // Pergolado aberto: quatro pilares robustos e vigas superiores.
     const px = [-3.85, 3.85], pz = [-4.15, 4.15];
     for (const dx of px) for (const dz of pz) {
-      add(new THREE.CylinderGeometry(.16, .19, 3.05, 10), wood, sx + dx, 1.67, sz + dz);
-      add(new THREE.BoxGeometry(.38, .16, .38), woodDark, sx + dx, 3.18, sz + dz);
+      // Pilares quadrados de madeira, como os troncos robustos da referência.
+      add(new THREE.BoxGeometry(.34, 3.12, .34), wood, sx + dx, 1.68, sz + dz);
+      add(new THREE.BoxGeometry(.48, .18, .48), woodDark, sx + dx, 3.28, sz + dz);
+      add(new THREE.BoxGeometry(.40, .10, .40), wood, sx + dx, .16, sz + dz);
     }
-    add(new THREE.BoxGeometry(8.25, .24, .30), woodDark, sx, 3.18, sz - 4.15);
-    add(new THREE.BoxGeometry(8.25, .24, .30), woodDark, sx, 3.18, sz + 4.15);
-    add(new THREE.BoxGeometry(.30, .24, 8.3), woodDark, sx - 3.85, 3.18, sz);
-    add(new THREE.BoxGeometry(.30, .24, 8.3), woodDark, sx + 3.85, 3.18, sz);
+    add(new THREE.BoxGeometry(8.45, .30, .34), woodDark, sx, 3.30, sz - 4.15);
+    add(new THREE.BoxGeometry(8.45, .30, .34), woodDark, sx, 3.30, sz + 4.15);
+    add(new THREE.BoxGeometry(.34, .30, 8.45), woodDark, sx - 3.85, 3.30, sz);
+    add(new THREE.BoxGeometry(.34, .30, 8.45), woodDark, sx + 3.85, 3.30, sz);
     // Travessas de madeira no topo, deixando o pergolado vazado.
-    for (let z = -3.5; z <= 3.51; z += 1.15) {
-      add(new THREE.BoxGeometry(8.0, .14, .16), wood, sx, 3.34, sz + z);
+    for (let z = -3.7; z <= 3.71; z += .72) {
+      add(new THREE.BoxGeometry(8.05, .16, .20), wood, sx, 3.48, sz + z);
     }
 
     // Três conjuntos de mesas e bancos de praça.
@@ -529,19 +531,44 @@ export function buildMap(scene, solids, key) {
     const halfSurface = addSkate(halfGeo, skateConcrete, skateX, .12, skateZ);
     halfSurface.material.side = THREE.DoubleSide;
 
+    // Revestimento lateral maciço acompanhando o perfil curvo da pista.
+    // As duas faces deixam o half-pipe visualmente fechado, sem virar uma caixa.
+    for (const side of [-1, 1]) {
+      const sideVertices = [], sideIndices = [];
+      for (let iz = 0; iz <= rows; iz++) {
+        const zLocal = -halfLength/2 + halfLength * iz / rows;
+        const abs = Math.abs(zLocal);
+        let surfaceY = .16;
+        if (abs > flatHalf) {
+          const t = Math.min(transitionRadius, abs - flatHalf);
+          surfaceY += topHeight * (1 - Math.sqrt(Math.max(0, 1 - (t / transitionRadius) ** 2)));
+        }
+        sideVertices.push(side * (halfWidth/2), .12, zLocal);
+        sideVertices.push(side * (halfWidth/2), .12 + surfaceY, zLocal);
+      }
+      for (let iz = 0; iz < rows; iz++) {
+        const a = iz * 2;
+        sideIndices.push(a, a + 2, a + 1, a + 2, a + 3, a + 1);
+      }
+      const sideGeo = new THREE.BufferGeometry();
+      sideGeo.setAttribute('position', new THREE.Float32BufferAttribute(sideVertices, 3));
+      sideGeo.setIndex(sideIndices);
+      sideGeo.computeVertexNormals();
+      const sideMesh = addSkate(sideGeo, skateConcrete, skateX, 0, skateZ);
+      sideMesh.material.side = THREE.DoubleSide;
+    }
+
     // Copings metálicos no topo das duas paredes curvas.
     for (const z of [-halfLength/2, halfLength/2]) {
       addSkate(new THREE.CylinderGeometry(.07,.07,halfWidth,12,12),
         coping, skateX, .12 + topHeight + .16, skateZ + z)
         .rotation.z = Math.PI / 2;
     }
-    // Paredes laterais altas e contínuas do half-pipe.
+    // Colisão nas duas paredes laterais: bloqueia atravessar a pista.
     for (const x of [-halfWidth/2, halfWidth/2]) {
-      const wall = addSkate(new THREE.BoxGeometry(.24, topHeight + .35, halfLength),
-        skateConcrete, skateX + x, (topHeight + .35)/2 + .12, skateZ);
       const wallCollider = new THREE.Mesh(new THREE.BoxGeometry(.24, topHeight + .35, halfLength),
         new THREE.MeshBasicMaterial({ transparent:true, opacity:0, depthWrite:false }));
-      wallCollider.position.copy(wall.position);
+      wallCollider.position.set(skateX + x, (topHeight + .35)/2 + .12, skateZ);
       group.add(wallCollider);
       solids.push(wallCollider);
     }
