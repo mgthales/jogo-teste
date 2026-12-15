@@ -220,13 +220,67 @@ const PLAZA_SPAWNS = [
   [-7, -4], [7, 4], [-17, -4], [17, 4]
 ];
 
+
+// ---------- Complexo Industrial Expandido ----------
+// Versão de grande escala do Distrito Industrial: três setores conectados,
+// rotas longas, galpões, pátios de contêineres e corredores de manutenção.
+const INDUSTRIAL_XL_BLOCKS = [
+  // Galpões do setor oeste e suas docas.
+  ['warehouse', -43, -34, 12, 18, 7], ['warehouse', -43, 0, 12, 18, 7],
+  ['warehouse', -43, 34, 12, 18, 7],
+  ['metal', -33, -34, 1, 18, 4], ['metal', -33, 0, 1, 18, 4], ['metal', -33, 34, 1, 18, 4],
+  ['containerRed', -25, -40, 3, 12, 3], ['containerBlue', -25, -22, 3, 12, 3],
+  ['containerGreen', -25, 2, 3, 14, 3], ['containerRed', -25, 25, 3, 12, 3],
+  ['crate', -19, -38, 2, 2, 1.5], ['crate', -19, -17, 2, 2, 1.5],
+  ['barrier', -17, 12, 5, 1, 1.1], ['sandbag', -17, 42, 5, 1, 1.1],
+
+  // Linha central: esteiras, tubulações e estruturas de processo.
+  ['warehouse', 0, -43, 20, 8, 6], ['warehouse', 0, 43, 20, 8, 6],
+  ['metal', -12, -28, 1, 17, 4.5], ['metal', 12, -28, 1, 17, 4.5],
+  ['metal', -12, 28, 1, 17, 4.5], ['metal', 12, 28, 1, 17, 4.5],
+  ['concrete', 0, -20, 8, 1, 2.8], ['concrete', 0, 20, 8, 1, 2.8],
+  ['containerBlue', 0, -9, 3, 10, 3], ['containerRed', 0, 9, 3, 10, 3],
+  ['crate', -7, -8, 2, 2, 1.4], ['crate', 7, 8, 2, 2, 1.4],
+  ['barrier', -20, 0, 1, 8, 1.1], ['barrier', 20, 0, 1, 8, 1.1],
+  ['warning', 0, -31, 4, .4, 2], ['warning', 0, 31, 4, .4, 2],
+
+  // Setor leste: pátio de carga com contêineres em fileiras interrompidas.
+  ['warehouse', 43, -34, 12, 18, 7], ['warehouse', 43, 34, 12, 18, 7],
+  ['containerRed', 27, -43, 3, 13, 3], ['containerBlue', 35, -43, 3, 13, 3],
+  ['containerGreen', 27, -23, 3, 13, 3], ['containerRed', 35, -23, 3, 13, 3],
+  ['containerBlue', 27, 23, 3, 13, 3], ['containerGreen', 35, 23, 3, 13, 3],
+  ['containerRed', 27, 43, 3, 13, 3], ['containerBlue', 35, 43, 3, 13, 3],
+  ['metal', 49, -10, 1, 17, 4], ['metal', 49, 10, 1, 17, 4],
+  ['crate', 20, -15, 2, 2, 1.4], ['crate', 20, 15, 2, 2, 1.4],
+  ['sandbag', 18, -31, 5, 1, 1.1], ['barrier', 18, 31, 5, 1, 1.1],
+
+  // Coberturas espalhadas no eixo de conexão para evitar linhas de tiro infinitas.
+  ['concrete', -8, -52, 8, 1, 2.8], ['concrete', 8, 52, 8, 1, 2.8],
+  ['crate', -17, -52, 2, 2, 1.3], ['crate', 17, 52, 2, 2, 1.3],
+  ['barrier', -54, 0, 1, 8, 1.1], ['barrier', 54, 0, 1, 8, 1.1],
+  ['metal', -58, -18, 1, 12, 3.5], ['metal', 58, 18, 1, 12, 3.5]
+];
+const INDUSTRIAL_XL_WALLS = [
+  ['concrete', 0, -65, 132, 1, 7], ['concrete', 0, 65, 132, 1, 7],
+  ['concrete', -65, 0, 1, 130, 7], ['concrete', 65, 0, 1, 130, 7]
+];
+const INDUSTRIAL_XL_SPAWNS = [
+  [-57,-55],[-48,-55],[-39,-55],[-30,-55],[-21,-55],[-12,-55],
+  [12,55],[21,55],[30,55],[39,55],[48,55],[57,55],
+  [-57,55],[-48,55],[-39,55],[-30,55],[-21,55],[-12,55],
+  [12,-55],[21,-55],[30,-55],[39,-55],[48,-55],[57,-55],
+  [-55,0],[55,0],[-30,0],[30,0]
+];
+
 export const MAPS = {
   arena: { name: 'Arena', blocks: ARENA_BLOCKS, spawns: SPAWNS, sky: 0x91a0a4, ground: '#8b8570' },
   vila: { name: 'Vila do Deserto', blocks: VILLAGE_BLOCKS, spawns: SPAWNS, sky: 0xd8c29a, ground: '#c4a46c' },
   distrito: { name: 'Distrito Industrial', blocks: INDUSTRIAL_BLOCKS, spawns: INDUSTRIAL_SPAWNS, sky: 0x9aa6aa, ground: '#62645f' },
+  distrito_xl: { name: 'Complexo Industrial XL', blocks: INDUSTRIAL_XL_BLOCKS, walls: INDUSTRIAL_XL_WALLS, spawns: INDUSTRIAL_XL_SPAWNS, sky: 0x9aa6aa, ground: '#62645f' },
 
   pracinha: { name: 'Praça da Biquinha', blocks: plazaBlocks, walls: [], spawns: PLAZA_SPAWNS, sky: 0x9fb4c0, ground: '#66845a' },
   oasis: { name: 'Oásis do Canyon', blocks: OASIS_BLOCKS, walls: [], spawns: OASIS_SPAWNS, sky: 0xd9b982, ground: '#b99562' }
 };
 export const MAP_LAYOUT_SCALE = { pracinha: 1.35 };
+export const MAP_BOUNDS = { distrito_xl: 65 };
 export const DEFAULT_MAP = 'arena';

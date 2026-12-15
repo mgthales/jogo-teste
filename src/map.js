@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAPS, WALLS, MAP_LAYOUT_SCALE } from './mapdata.js';
+import { MAPS, WALLS, MAP_LAYOUT_SCALE, MAP_BOUNDS } from './mapdata.js';
 
 // Texturas desenhadas em canvas: não precisam de arquivos externos
 function texture(base, draw) {
@@ -216,7 +216,8 @@ export function buildMap(scene, solids, key) {
     terrace2.position.set(18.5, -.035, 2.0);
     group.add(terrace2);
   } else {
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshLambertMaterial({ map: floorTexture }));
+    const floorSize = (MAP_BOUNDS[key] ?? 45) * 2 + 10;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(floorSize, floorSize), new THREE.MeshLambertMaterial({ map: floorTexture }));
     floor.rotation.x = -Math.PI / 2;
     group.add(floor);
   }

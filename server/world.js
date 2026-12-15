@@ -1,5 +1,5 @@
 // Geometria do mapa no servidor: traçado de tiros, hitboxes e grade de navegação dos bots.
-import { DEFAULT_MAP, MAPS, WALLS, MAP_LAYOUT_SCALE } from '../src/mapdata.js';
+import { DEFAULT_MAP, MAPS, WALLS, MAP_LAYOUT_SCALE, MAP_BOUNDS } from '../src/mapdata.js';
 
 export const EYE = 1.7;
 export const RANGE = 110;
@@ -83,7 +83,7 @@ let blocked = new Uint8Array(N * N);
 export function setWorldMap(key, customItems = []) {
   const scale = MAP_LAYOUT_SCALE[key] ?? 1;
   const mapWalls = MAPS[key].walls ?? WALLS;
-  HALF = key === 'pracinha' ? 30 : 21;
+  HALF = MAP_BOUNDS[key] ?? (key === 'pracinha' ? 30 : 21);
   N = Math.round(HALF * 2 / CELL) + 1;
   blocked = new Uint8Array(N * N);
   const baseBoxes = [...mapWalls, ...MAPS[key].blocks].map(([, x, z, w, d, h, base = 0]) => ({

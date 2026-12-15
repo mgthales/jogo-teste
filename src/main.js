@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createWeaponModel } from './weapons.js';
 import { buildMap } from './map.js';
-import { DEFAULT_MAP, MAPS } from './mapdata.js';
+import { DEFAULT_MAP, MAPS, MAP_BOUNDS } from './mapdata.js';
 import { animatePlayer, createPlayerModel, setPlayerTeam, setPlayerWeapon } from './player.js';
 import { createEffects } from './effects.js';
 import '../style.css';
@@ -1173,8 +1173,9 @@ function update(dt) {
   if (moving) move.normalize().multiplyScalar(((gameMode === 'mata-pombo' ? 7.2 : 6) - aim * (gameMode === 'mata-pombo' ? 1.2 : 2.8)) * (crouching ? .48 : 1) * dt);
   const wasGrounded = onGround;
   camera.position.add(move);
-  camera.position.x = THREE.MathUtils.clamp(camera.position.x, -21, 21);
-  camera.position.z = THREE.MathUtils.clamp(camera.position.z, -21, 21);
+  const mapBound = (MAP_BOUNDS[currentMap] ?? 21) - 1.5;
+  camera.position.x = THREE.MathUtils.clamp(camera.position.x, -mapBound, mapBound);
+  camera.position.z = THREE.MathUtils.clamp(camera.position.z, -mapBound, mapBound);
   collide(camera.position, eyeHeight);
   const feet = camera.position.y - eyeHeight;
   const ground = groundAt(camera.position, feet);
