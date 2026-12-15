@@ -216,14 +216,36 @@ function m4a1() {
   return g;
 }
 
-const builders = { knife, pistol, deagle, ak47, m4a1 };
+function scout() {
+  const g = new THREE.Group();
+  profile(g, [[-.43, -.12], [-.12, -.12], [-.08, -.035], [-.16, .018], [-.39, .012], [-.45, -.045]], .055, WOOD);
+  profile(g, [[-.13, -.045], [.19, -.045], [.19, .035], [-.13, .035]], .06, STEEL);
+  profile(g, [[-.11, .035], [.16, .035], [.14, .065], [-.1, .065]], .052, DARK);
+  profile(g, [[-.06, -.045], [.025, -.045], [-.015, -.19], [-.11, -.17]], .048, POLYMER);
+  tube(g, .38, .005, .012, .42, STEEL);
+  tube(g, .62, .005, .016, .055, BLACK);
+  tube(g, .04, .105, .035, .22, DARK);
+  tube(g, .04, .105, .043, .045, STEEL);
+  tube(g, .04, .105, .043, .045, STEEL).position.z -= .18;
+  block(g, .04, .145, .23, .018, .035, BLACK);
+  block(g, .02, .072, .12, .018, .075, DARK);
+  block(g, .12, .07, .09, .018, .07, DARK);
+  tube(g, -.045, .005, .018, .09, SILVER_DARK, .045).rotation.set(0, 0, Math.PI / 2);
+  block(g, .0, -.055, .075, .012, .014, BLACK);
+  rightHand(g, -.075, -.085, .045);
+  leftHand(g, .31, -.025, .06);
+  return g;
+}
+
+const builders = { knife, pistol, deagle, ak47, m4a1, scout };
 const props = new Map();
 const poses = {
   knife: [.2, -.2, -.48],
   pistol: [.21, -.17, -.6],
   deagle: [.22, -.175, -.64],
   ak47: [.22, -.2, -.68],
-  m4a1: [.22, -.22, -.68]
+  m4a1: [.22, -.22, -.68],
+  scout: [.22, -.2, -.7]
 };
 // Pontos usados na mira e no clarão: altura da linha de visada, distância ao
 // mirar, ponta do cano [y, u]
@@ -232,7 +254,8 @@ const specs = {
   pistol: { sightY: .088, aimZ: -.5, muzzle: [.036, .28] },
   deagle: { sightY: .111, aimZ: -.55, muzzle: [.056, .37] },
   ak47: { sightY: .096, aimZ: -.6, muzzle: [.005, .72] },
-  m4a1: { sightY: .12, aimZ: -.6, muzzle: [.015, .71] }
+  m4a1: { sightY: .12, aimZ: -.6, muzzle: [.005, .71] },
+  scout: { sightY: .145, aimZ: -.66, muzzle: [.005, .72] }
 };
 
 function muzzleFlash([y, u]) {
