@@ -369,6 +369,79 @@ export function buildMap(scene, solids, key) {
     addFenceCollider(xR, cz, fenceThickness, depth + .7);
   }
 
+  // Área de convivência da praça: piso vermelho, pergolado de madeira,
+  // mesas com bancos e guarda-corpo azul conforme a nova foto de referência.
+  if (key === 'pracinha') {
+    const social = new THREE.Group();
+    const redFloor = new THREE.MeshLambertMaterial({ color: 0xa94f4b });
+    const wood = new THREE.MeshLambertMaterial({ color: 0x9b6040 });
+    const woodDark = new THREE.MeshLambertMaterial({ color: 0x68432f });
+    const blueRail = new THREE.MeshLambertMaterial({ color: 0x4b9bc4 });
+    const concrete = new THREE.MeshLambertMaterial({ color: 0xbab6aa });
+
+    const sx = -13.2 * layoutScale, sz = 0;
+    const sw = 10.2, sd = 11.5;
+    const add = (geometry, mat, x, y, z, parent = social) => {
+      const mesh = new THREE.Mesh(geometry, mat);
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      return mesh;
+    };
+
+    // Plataforma elevada em tom terracota/vermelho.
+    add(new THREE.BoxGeometry(sw, .20, sd), redFloor, sx, .04, sz);
+    add(new THREE.BoxGeometry(sw + .24, .12, .18), concrete, sx, -.02, sz - sd/2);
+    add(new THREE.BoxGeometry(sw + .24, .12, .18), concrete, sx, -.02, sz + sd/2);
+
+    // Pergolado aberto: quatro pilares robustos e vigas superiores.
+    const px = [-3.85, 3.85], pz = [-4.15, 4.15];
+    for (const dx of px) for (const dz of pz) {
+      add(new THREE.CylinderGeometry(.16, .19, 3.05, 10), wood, sx + dx, 1.67, sz + dz);
+      add(new THREE.BoxGeometry(.38, .16, .38), woodDark, sx + dx, 3.18, sz + dz);
+    }
+    add(new THREE.BoxGeometry(8.25, .24, .30), woodDark, sx, 3.18, sz - 4.15);
+    add(new THREE.BoxGeometry(8.25, .24, .30), woodDark, sx, 3.18, sz + 4.15);
+    add(new THREE.BoxGeometry(.30, .24, 8.3), woodDark, sx - 3.85, 3.18, sz);
+    add(new THREE.BoxGeometry(.30, .24, 8.3), woodDark, sx + 3.85, 3.18, sz);
+    // Travessas de madeira no topo, deixando o pergolado vazado.
+    for (let z = -3.5; z <= 3.51; z += 1.15) {
+      add(new THREE.BoxGeometry(8.0, .14, .16), wood, sx, 3.34, sz + z);
+    }
+
+    // Três conjuntos de mesas e bancos de praça.
+    const picnicTable = (x, z) => {
+      add(new THREE.BoxGeometry(2.15, .16, .82), wood, x, .98, z);
+      add(new THREE.BoxGeometry(.14, .82, .14), woodDark, x - .72, .54, z);
+      add(new THREE.BoxGeometry(.14, .82, .14), woodDark, x + .72, .54, z);
+      for (const side of [-1, 1]) {
+        add(new THREE.BoxGeometry(2.05, .15, .32), woodDark, x, .68, z + side * .92);
+        for (const dx of [-.72, .72]) {
+          add(new THREE.BoxGeometry(.12, .62, .12), wood, x + dx, .36, z + side * .92);
+        }
+      }
+    };
+    picnicTable(sx - 1.0, sz - 2.35);
+    picnicTable(sx + 1.0, sz + 2.25);
+
+    // Guarda-corpo azul nas laterais e no fundo; frente aberta para acesso.
+    const railPost = (x, z) => add(new THREE.BoxGeometry(.12, 1.0, .12), blueRail, x, .72, z);
+    const railX = (x1, x2, z, y) => add(new THREE.BoxGeometry(x2 - x1, .10, .10), blueRail, (x1 + x2)/2, y, z);
+    const railZ = (x, z1, z2, y) => add(new THREE.BoxGeometry(.10, .10, z2 - z1), blueRail, x, y, (z1 + z2)/2);
+    const left = sx - sw/2, right = sx + sw/2, front = sz - sd/2, back = sz + sd/2;
+    for (let x = left; x <= right + .01; x += 2.0) { railPost(x, front); railPost(x, back); }
+    for (let z = front; z <= back + .01; z += 2.0) { railPost(left, z); railPost(right, z); }
+    for (const y of [.48, 1.02]) {
+      railX(left, right, back, y);
+      railZ(left, front, back, y);
+      railZ(right, front, back, y);
+      // Na frente, dois trechos deixam uma passagem central.
+      railX(left, sx - 1.15, front, y);
+      railX(sx + 1.15, right, front, y);
+    }
+
+    group.add(social);
+  }
+
   scene.add(group);
   group.updateMatrixWorld(true);
 }
