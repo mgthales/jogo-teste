@@ -379,7 +379,7 @@ export function buildMap(scene, solids, key) {
     const blueRail = new THREE.MeshLambertMaterial({ color: 0x4b9bc4 });
     const concrete = new THREE.MeshLambertMaterial({ color: 0xbab6aa });
 
-    const sx = -17.2 * layoutScale, sz = -7.0 * layoutScale;
+    const sx = -6.0 * layoutScale, sz = -7.0 * layoutScale;
     const sw = 10.2, sd = 11.5;
     const add = (geometry, mat, x, y, z, parent = social) => {
       const mesh = new THREE.Mesh(geometry, mat);
@@ -445,7 +445,7 @@ export function buildMap(scene, solids, key) {
     const skate = new THREE.Group();
     const skateConcrete = new THREE.MeshLambertMaterial({ color: 0xaaa99f });
     const coping = new THREE.MeshLambertMaterial({ color: 0x555b5d });
-    const skateX = -6.0 * layoutScale, skateZ = -7.0 * layoutScale;
+    const skateX = -17.2 * layoutScale, skateZ = -7.0 * layoutScale;
     const skateW = 10.8, skateD = 12.0;
     const addSkate = (geometry, mat, x, y, z, parent = skate) => {
       const mesh = new THREE.Mesh(geometry, mat);
@@ -455,35 +455,52 @@ export function buildMap(scene, solids, key) {
     };
     addSkate(new THREE.BoxGeometry(skateW, .22, skateD), skateConcrete, skateX, .02, skateZ);
 
-    // Rampas inclinadas tipo quarter-pipe, uma em cada extremidade da pista.
-    const makeRamp = (direction) => {
-      const profile = [
-        new THREE.Vector2(0, .14),
-        new THREE.Vector2(3.0, .14),
-        new THREE.Vector2(2.45, .42),
-        new THREE.Vector2(1.85, .95),
-        new THREE.Vector2(1.15, 1.55),
-        new THREE.Vector2(.42, 1.9),
-        new THREE.Vector2(0, 1.9)
-      ];
-      const shape = new THREE.Shape();
-      shape.moveTo(profile[0].x, profile[0].y);
-      for (let i=1;i<profile.length;i++) shape.lineTo(profile[i].x,profile[i].y);
-      shape.closePath();
-      const geo = new THREE.ExtrudeGeometry(shape,{depth:skateW-.5,bevelEnabled:false});
-      geo.rotateY(direction > 0 ? 0 : Math.PI);
-      const mesh = addSkate(geo, skateConcrete, skateX-(skateW-.5)/2, .12, skateZ-skateD/2+.25);
-      mesh.position.x = skateX-(skateW-.5)/2;
-      mesh.position.z = skateZ-skateD/2+.25;
-    };
-    makeRamp(1);
-    // Segunda rampa espelhada na extremidade oposta.
-    const ramp2 = addSkate(new THREE.BoxGeometry(skateW-.5, 1.05, 2.4), skateConcrete,
-      skateX, .66, skateZ+skateD/2-1.25);
-    ramp2.rotation.x = Math.PI;
-    // Bordas metálicas laterais nas rampas.
-    for (const x of [skateX-skateW/2+.25, skateX+skateW/2-.25]) {
-      addSkate(new THREE.BoxGeometry(.12,.12,skateD-.5),coping,x,.30,skateZ);
+    // Half-pipe verdadeiro: transições curvas nas duas extremidades,
+    // com uma área plana central para ganhar velocidade.
+    const halfWidth = skateW - .5;
+    const halfLength = skateD - .5;
+    const flatHalf = 1.7;
+    const transitionRadius = (halfLength / 2) - flatHalf;
+    const topHeight = 2.05;
+    const rows = 48, cols = 12;
+    const vertices = [], indices = [];
+    for (let iz = 0; iz <= rows; iz++) {
+      const zLocal = -halfLength/2 + (halfLength * iz / rows);
+      const abs = Math.abs(zLocal);
+      let y = .16;
+      if (abs > flatHalf) {
+        const t = Math.min(transitionRadius, abs - flatHalf);
+        y += topHeight * (1 - Math.sqrt(Math.max(0, 1 - (t / transitionRadius) ** 2)));
+      }
+      for (let ix = 0; ix <= cols; ix++) {
+        const xLocal = -halfWidth/2 + halfWidth * ix / cols;
+        vertices.push(xLocal, y, zLocal);
+      }
+    }
+    for (let iz = 0; iz < rows; iz++) {
+      for (let ix = 0; ix < cols; ix++) {
+        const a = iz * (cols + 1) + ix;
+        const b = a + cols + 1;
+        indices.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+    const halfGeo = new THREE.BufferGeometry();
+    halfGeo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    halfGeo.setIndex(indices);
+    halfGeo.computeVertexNormals();
+    const halfSurface = addSkate(halfGeo, skateConcrete, skateX, .12, skateZ);
+    halfSurface.material.side = THREE.DoubleSide;
+
+    // Copings metálicos no topo das duas paredes curvas.
+    for (const z of [-halfLength/2, halfLength/2]) {
+      addSkate(new THREE.CylinderGeometry(.07,.07,halfWidth,.12,12),
+        coping, skateX, .12 + topHeight + .16, skateZ + z)
+        .rotation.z = Math.PI / 2;
+    }
+    // Laterais fechadas do half-pipe, acompanhando a altura das transições.
+    for (const x of [-halfWidth/2, halfWidth/2]) {
+      addSkate(new THREE.BoxGeometry(.16,1.15,halfLength),skateConcrete,
+        skateX+x,.72,skateZ);
     }
     // Colisão simplificada da área de skate para não atravessar o piso.
     const skateCollider = new THREE.Mesh(
