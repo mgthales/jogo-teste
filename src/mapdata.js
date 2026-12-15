@@ -201,26 +201,12 @@ const plazaBlocks = [
   ['grass', -7, 8, 5.8, 4.8, .08, .03],
   ['grass', 7, 8, 5.8, 4.8, .08, .03],
 
-  // Fonte histórica central: tanque de alvenaria avermelhada e água.
-  ['stone', 0, -1.75, 5.8, .42, .72],
-  ['stone', 0, 1.75, 5.8, .42, .72],
-  ['stone', -2.7, 0, .42, 3.1, .72],
-  ['stone', 2.7, 0, .42, 3.1, .72],
-  ['water', 0, 0, 5.2, 2.8, .10, .58],
-  // Estrutura de madeira que cobre a bica.
-  ['wood', 0, 0, 3.8, .22, 2.5, .72],
-  ['wood', -1.7, 0, .22, 2.8, 2.5, .72],
-  ['wood', 1.7, 0, .22, 2.8, 2.5, .72],
-  ['wood', 0, -1.25, 3.8, .22, .22, 3.05],
-  ['wood', 0, 1.25, 3.8, .22, .22, 3.05],
-  ['roof', 0, 0, 4.8, 3.8, .35, 3.15],
-  // Bica frontal e roda d'água estilizada com eixo e raios.
-  ['iron', 0, 1.55, .18, .18, 1.15, .95],
-  ['wood', 2.15, 0, .18, .18, 1.9, 1.0],
-  ['wood', 2.15, 0, 1.55, .14, .14, 1.9],
-  ['wood', 2.15, 0, .14, .14, 1.55, 1.9],
-  ['wood', 2.15, 0, 1.1, .14, .14, 1.9],
-  ['wood', 2.15, 0, .14, .14, 1.1, 1.9],
+  // Bica central conforme a referência: pedestal de concreto e grande cobertura
+  // quadrada, sustentada por um único corpo central robusto.
+  ['stone', 0, 0, 5.4, 4.2, .55, .05],
+  ['stone', 0, 0, 4.5, 3.4, .42, .58],
+  ['plaster', 0, 0, 2.15, 1.8, 2.45, 1.0],
+  ['stone', 0, 0, 2.55, 2.15, .22, 3.35],
 
   // Bancos de praça, floreiras e pequenos canteiros periféricos.
   ['wood', -16, 8, 2.4, .65, .58],

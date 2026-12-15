@@ -209,76 +209,55 @@ export function buildMap(scene, solids, key) {
     group.add(mesh);
     solids.push(mesh);
   }
-  // Detalhes exclusivos da Biquinha: peças decorativas ficam fora de "solids",
-  // portanto enriquecem a fonte sem criar colisões invisíveis para os jogadores.
+  // Bica central reconstruída conforme a foto de referência:
+  // grande cobertura quadrada rasa, com beiral largo e um pilar central.
+  // Tudo é decorativo; a colisão principal continua nos blocos do mapa.
   if (key === 'pracinha') {
     const details = new THREE.Group();
-    const woodDark = new THREE.MeshLambertMaterial({ color: 0x49301f });
-    const woodLight = new THREE.MeshLambertMaterial({ color: 0x9a7046 });
-    const ironDark = new THREE.MeshLambertMaterial({ color: 0x343b3a, metalness: .35, roughness: .7 });
-    const stoneLight = new THREE.MeshLambertMaterial({ color: 0xb8aa91 });
-    const waterMat = new THREE.MeshLambertMaterial({
-      color: 0x65c4d0, transparent: true, opacity: .72
-    });
+    const concreteMat = new THREE.MeshLambertMaterial({ color: 0xaaa69c });
+    const concreteDark = new THREE.MeshLambertMaterial({ color: 0x77766f });
+    const woodMat = new THREE.MeshLambertMaterial({ color: 0x684532 });
+    const roofTop = new THREE.MeshLambertMaterial({ color: 0x51443c });
+    const roofUnder = new THREE.MeshLambertMaterial({ color: 0x8a6650 });
 
-    const add = (geometry, mat, x, y, z, rz = 0) => {
+    const add = (geometry, mat, x, y, z) => {
       const mesh = new THREE.Mesh(geometry, mat);
       mesh.position.set(x, y, z);
-      mesh.rotation.z = rz;
       details.add(mesh);
       return mesh;
     };
 
-    // Beiral, cumeeira e caibros dão volume ao telhado da fonte.
-    add(new THREE.BoxGeometry(5.15, .16, 4.15), woodDark, 0, 3.42, 0);
-    add(new THREE.BoxGeometry(.16, .72, 4.05), woodLight, 0, 3.68, 0);
-    for (const x of [-2.25, 2.25]) {
-      add(new THREE.BoxGeometry(.13, .48, 4.05), woodLight, x, 3.48, 0);
-    }
-    // Travessas e mãos-francesas aparentes nos quatro cantos.
-    for (const x of [-1.72, 1.72]) {
-      for (const z of [-1.27, 1.27]) {
-        add(new THREE.BoxGeometry(.13, 1.95, .13), woodDark, x, 1.78, z);
-        add(new THREE.BoxGeometry(.78, .12, .12), woodLight, x + (x < 0 ? .31 : -.31), 2.55, z, x < 0 ? -.68 : .68);
-      }
+    // Base escalonada de concreto, como o pedestal largo visto na fotografia.
+    add(new THREE.BoxGeometry(5.8, .24, 4.8), concreteDark, 0, .18, 0);
+    add(new THREE.BoxGeometry(5.35, .28, 4.35), concreteMat, 0, .42, 0);
+    add(new THREE.BoxGeometry(4.65, .20, 3.75), concreteDark, 0, .66, 0);
+    add(new THREE.BoxGeometry(4.35, .18, 3.45), concreteMat, 0, .83, 0);
+
+    // Pilar único e largo no centro, com acabamento de madeira escura.
+    add(new THREE.BoxGeometry(1.72, 2.62, 1.55), woodMat, 0, 2.22, 0);
+    add(new THREE.BoxGeometry(1.92, .16, 1.72), concreteDark, 0, 3.58, 0);
+    add(new THREE.BoxGeometry(1.82, .10, 1.62), concreteMat, 0, 3.70, 0);
+
+    // Cobertura baixa e muito mais larga que o pilar, com beirais pronunciados.
+    add(new THREE.BoxGeometry(8.6, .18, 6.8), roofTop, 0, 4.18, 0);
+    add(new THREE.BoxGeometry(8.25, .12, 6.45), roofUnder, 0, 4.03, 0);
+    // Faixa de acabamento escura contornando todo o beiral.
+    add(new THREE.BoxGeometry(8.65, .22, .16), concreteDark, 0, 4.12, 3.34);
+    add(new THREE.BoxGeometry(8.65, .22, .16), concreteDark, 0, 4.12, -3.34);
+    add(new THREE.BoxGeometry(.16, .22, 6.55), concreteDark, 4.24, 4.12, 0);
+    add(new THREE.BoxGeometry(.16, .22, 6.55), concreteDark, -4.24, 4.12, 0);
+
+    // Parte superior levemente elevada, dando a silhueta de telhado largo e baixo.
+    add(new THREE.BoxGeometry(6.6, .12, 4.8), roofTop, 0, 4.34, 0);
+    // Pequenos painéis de madeira sob a cobertura, sem transformar em telhado de casa.
+    for ((let x = -3.4; x <= 3.4; x += .55)) {
+      add(new THREE.BoxGeometry(.035, .012, 6.15), woodMat, x, 3.965, 0);
     }
 
-    // Roda d'água circular, com aro, cubo central, raios e pás.
-    const wheelX = 2.2, wheelY = 1.92, wheelZ = 0;
-    add(new THREE.TorusGeometry(.88, .095, 10, 32), woodDark, wheelX, wheelY, wheelZ);
-    add(new THREE.CylinderGeometry(.19, .19, .34, 16), ironDark, wheelX, wheelY, wheelZ)
-      .rotation.x = Math.PI / 2;
-    for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4;
-      add(new THREE.BoxGeometry(1.55, .075, .075), woodLight,
-        wheelX, wheelY, wheelZ, a);
-      const px = wheelX + Math.cos(a) * .78;
-      const py = wheelY + Math.sin(a) * .78;
-      add(new THREE.BoxGeometry(.34, .13, .10), woodDark, px, py, wheelZ, a);
-    }
-    // Eixo atravessando a roda e suportes laterais.
-    const axle = add(new THREE.CylinderGeometry(.10, .10, .72, 12), ironDark, wheelX, wheelY, wheelZ);
-    axle.rotation.x = Math.PI / 2;
-
-    // Bica metálica curva simplificada e filete de água caindo no tanque.
-    const spout = add(new THREE.CylinderGeometry(.075, .11, .72, 12), ironDark, 0, 1.47, 1.62);
-    spout.rotation.x = Math.PI / 2;
-    add(new THREE.CylinderGeometry(.045, .065, .58, 10), waterMat, 0, 1.02, 1.92);
-    add(new THREE.SphereGeometry(.10, 12, 8), waterMat, 0, .72, 1.92);
-
-    // Bordas de pedra clara e pequenas pedras de acabamento ao redor do tanque.
-    for (const x of [-2.48, 2.48]) {
-      add(new THREE.BoxGeometry(.12, .12, 2.55), stoneLight, x, .78, 0);
-    }
-    for (const z of [-1.35, 1.35]) {
-      add(new THREE.BoxGeometry(4.95, .12, .12), stoneLight, 0, .78, z);
-    }
-    // Placa discreta de identificação na frente da estrutura.
-    add(new THREE.BoxGeometry(1.15, .34, .09), woodDark, 0, 2.55, 2.02);
-
+    // Placa informativa frontal no corpo central.
+    add(new THREE.BoxGeometry(.72, .48, .035), concreteMat, 0, 2.82, .795);
     group.add(details);
   }
-
   scene.add(group);
   group.updateMatrixWorld(true);
 }
