@@ -40,10 +40,36 @@
         <label>Dificuldade<select id="difficulty"><option value="facil">Fácil</option><option value="normal" selected>Normal</option><option value="dificil">Difícil</option></select></label>
       </div>
       <button id="play">ENTRAR NA PARTIDA</button>
+      <button id="open-editor" class="secondary">EDITOR DE MAPAS</button>
       <button id="open-settings" class="secondary">CONFIGURAÇÕES</button>
       <small>WASD mover · Ctrl agachar · Clique atacar/disparar · Botão direito mirar · 1 fuzil · 2 pistola · 3 faca · B loja · TAB placar · ESC menu</small>
       <small class="muted">O servidor precisa estar rodando para outros jogadores entrarem.</small>
     </div>
+  </section>
+  <section id="map-editor" class="editor-hidden">
+    <aside class="editor-panel">
+      <div class="editor-heading"><div><span class="eyebrow">FERRAMENTA DE CRIAÇÃO</span><h2>EDITOR DE MAPAS</h2></div><button id="editor-close" class="editor-x">×</button></div>
+      <p class="editor-help">Escolha uma peça e clique no terreno para colocar. Clique em uma peça para selecioná-la.</p>
+      <label class="editor-label">Objeto
+        <select id="editor-type">
+          <option value="wall">Parede de concreto</option><option value="block">Bloco</option><option value="floor">Piso</option><option value="pillar">Pilar</option><option value="ramp">Rampa</option><option value="tree">Árvore</option>
+        </select>
+      </label>
+      <div class="editor-actions">
+        <button id="editor-left">↶ Girar</button><button id="editor-right">Girar ↷</button>
+        <button id="editor-up">＋ Altura</button><button id="editor-down">－ Altura</button>
+        <button id="editor-bigger">＋ Tamanho</button><button id="editor-smaller">－ Tamanho</button>
+        <button id="editor-duplicate">Duplicar</button><button id="editor-delete" class="editor-danger">Excluir</button>
+      </div>
+      <div class="editor-footer">
+        <button id="editor-save" class="editor-save">SALVAR MAPA</button>
+        <button id="editor-test">TESTAR PARTIDA</button>
+        <button id="editor-reset" class="editor-reset">LIMPAR OBJETOS CRIADOS</button>
+        <small id="editor-status">Alterações ficam salvas neste navegador.</small>
+      </div>
+      <small class="editor-tips">Arraste com o botão direito para girar a câmera · Scroll para aproximar/afastar · WASD para navegar</small>
+    </aside>
+    <div class="editor-badge">MODO DE CONSTRUÇÃO</div>
   </section>
   <section id="pause" class="shop-hidden">
     <div class="shop-panel settings-panel">

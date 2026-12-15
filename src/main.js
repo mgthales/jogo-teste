@@ -25,11 +25,135 @@ scene.add(sun);
 const solids = []; // paredes e blocos: barram tiros e movimento
 const effects = createEffects(scene, solids, camera);
 let currentMap = null;
+let editorReady = false;
+let editorMode = false;
+let editorItems = [];
+let editorSelected = null;
+let editorCameraTarget = new THREE.Vector3(0, 0, 0);
+let editorDragging = false;
+let editorLastPointer = { x: 0, y: 0 };
+let editorYaw = 0;
+let editorPitch = .72;
+let editorDistance = 38;
+const editorRaycaster = new THREE.Raycaster();
+const editorPointer = new THREE.Vector2();
+const editorGround = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function editorStorageKey() { return 'classicfps-editor-' + (currentMap || 'arena'); }
+function saveEditorItems() {
+  try { localStorage.setItem(editorStorageKey(), JSON.stringify(editorItems.map(({type,x,y,z,rx,ry,rz,sx,sy,sz,color})=>({type,x,y,z,rx,ry,rz,sx,sy,sz,color})))); return true; }
+  catch { return false; }
+}
+function createEditorMesh(item) {
+  const materials = {
+    wall: 0x858b8d, block: 0x9a8b72, floor: 0xaaa69c,
+    pillar: 0x8c8a82, ramp: 0x777d80, tree: 0x416b3c
+  };
+  let geometry;
+  if (item.type === 'wall') geometry = new THREE.BoxGeometry(5, 2.8, .45);
+  else if (item.type === 'floor') geometry = new THREE.BoxGeometry(5, .18, 5);
+  else if (item.type === 'pillar') geometry = new THREE.CylinderGeometry(.55, .65, 3.2, 8);
+  else if (item.type === 'ramp') geometry = new THREE.BoxGeometry(5, .35, 4);
+  else if (item.type === 'tree') geometry = new THREE.ConeGeometry(1.8, 5, 7);
+  else geometry = new THREE.BoxGeometry(2.2, 1.5, 2.2);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({color:item.color || materials[item.type] || 0x999999}));
+  mesh.position.set(item.x,item.y,item.z);
+  mesh.rotation.set(item.rx || 0,item.ry || 0,item.rz || 0);
+  mesh.scale.set(item.sx || 1,item.sy || 1,item.sz || 1);
+  mesh.userData.editorItem = item;
+  scene.add(mesh);
+  item.mesh = mesh;
+  if (item.type !== 'tree') solids.push(mesh);
+  return mesh;
+}
+function removeEditorItems() {
+  for (const item of editorItems) {
+    if (item.mesh) {
+      scene.remove(item.mesh);
+      const index = solids.indexOf(item.mesh);
+      if (index >= 0) solids.splice(index,1);
+      item.mesh.geometry.dispose();
+      item.mesh.material.dispose();
+    }
+  }
+  editorItems = [];
+  editorSelected = null;
+}
+function restoreEditorItems() {
+  removeEditorItems();
+  try {
+    const saved = JSON.parse(localStorage.getItem(editorStorageKey()) || '[]');
+    if (Array.isArray(saved)) editorItems = saved.map(item => ({...item}));
+  } catch { editorItems = []; }
+  editorItems.forEach(createEditorMesh);
+}
+function updateEditorCamera() {
+  const horizontal = Math.cos(editorPitch) * editorDistance;
+  camera.position.set(
+    editorCameraTarget.x + Math.sin(editorYaw) * horizontal,
+    editorCameraTarget.y + Math.sin(editorPitch) * editorDistance,
+    editorCameraTarget.z + Math.cos(editorYaw) * horizontal
+  );
+  camera.lookAt(editorCameraTarget);
+}
+function setEditorStatus(message) { document.querySelector('#editor-status').textContent = message; }
+function openMapEditor() {
+  if (joined) { setEditorStatus('Saia da partida para editar o mapa.'); return; }
+  editorMode = true;
+  document.querySelector('#overlay').style.display = 'none';
+  document.querySelector('#map-editor').classList.remove('editor-hidden');
+  document.body.classList.add('map-editing');
+  restoreEditorItems();
+  editorCameraTarget.set(0,0,0);
+  editorDistance = 38; editorYaw = 0; editorPitch = .72;
+  updateEditorCamera();
+}
+function closeMapEditor() {
+  editorMode = false;
+  editorDragging = false;
+  document.querySelector('#map-editor').classList.add('editor-hidden');
+  document.body.classList.remove('map-editing');
+  document.querySelector('#overlay').style.display = '';
+  camera.position.set(0,1.7,7);
+  camera.rotation.set(0,0,0);
+}
+function editorWorldPoint(event) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  editorPointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
+  editorRaycaster.setFromCamera(editorPointer,camera);
+  const point = new THREE.Vector3();
+  return editorRaycaster.ray.intersectPlane(editorGround,point) ? point : null;
+}
+function editorAdd(type, point) {
+  const item={type,x:Math.round(point.x*2)/2,y:0,z:Math.round(point.z*2)/2,rx:0,ry:0,rz:0,sx:1,sy:1,sz:1};
+  if(type==='ramp') item.rz=-.16;
+  editorItems.push(item); createEditorMesh(item); editorSelected=item;
+  setEditorStatus('Objeto adicionado. Salve para guardar.');
+}
+function editorSelectAt(event) {
+  const rect=renderer.domElement.getBoundingClientRect();
+  editorPointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
+  editorRaycaster.setFromCamera(editorPointer,camera);
+  const hits=editorRaycaster.intersectObjects(editorItems.map(item=>item.mesh).filter(Boolean),false);
+  if(hits.length){editorSelected=hits[0].object.userData.editorItem;setEditorStatus('Objeto selecionado.');return true;}
+  return false;
+}
+function editorTransform(action) {
+  const item=editorSelected;if(!item)return setEditorStatus('Selecione um objeto primeiro.');
+  if(action==='left') item.ry-=Math.PI/12;
+  if(action==='right') item.ry+=Math.PI/12;
+  if(action==='up') item.y+=.5;
+  if(action==='down') item.y=Math.max(0,item.y-.5);
+  if(action==='bigger'){item.sx*=1.15;item.sy*=1.15;item.sz*=1.15;}
+  if(action==='smaller'){item.sx=Math.max(.25,item.sx/1.15);item.sy=Math.max(.25,item.sy/1.15);item.sz=Math.max(.25,item.sz/1.15);}
+  if(item.mesh){item.mesh.position.set(item.x,item.y,item.z);item.mesh.rotation.set(item.rx,item.ry,item.rz);item.mesh.scale.set(item.sx,item.sy,item.sz);}
+  setEditorStatus('Objeto ajustado. Salve para guardar.');
+}
 function loadMap(key) {
   if (key === currentMap || !Object.hasOwn(MAPS, key)) return;
   currentMap = key;
   effects.clear(); // marcas de tiro do mapa anterior
   buildMap(scene, solids, key);
+  if (editorReady) restoreEditorItems();
 }
 
 // Seletor de mapa na tela inicial: mostra o escolhido ao fundo e lembra da última escolha
@@ -51,6 +175,60 @@ mapSelect.addEventListener('change', () => {
     // sem armazenamento: vale só nesta sessão
   }
 });
+
+// Editor visual: coloca e transforma objetos sem sair do jogo.
+editorReady = true;
+document.querySelector('#open-editor').addEventListener('click', openMapEditor);
+document.querySelector('#editor-close').addEventListener('click', closeMapEditor);
+document.querySelector('#editor-save').addEventListener('click', () => setEditorStatus(saveEditorItems() ? 'Mapa salvo neste navegador!' : 'Não foi possível salvar neste navegador.'));
+document.querySelector('#editor-test').addEventListener('click', () => { saveEditorItems(); closeMapEditor(); document.querySelector('#play').click(); });
+document.querySelector('#editor-reset').addEventListener('click', () => { if(confirm('Apagar todos os objetos criados neste mapa?')) { removeEditorItems(); saveEditorItems(); setEditorStatus('Objetos criados removidos.'); } });
+document.querySelector('#editor-left').addEventListener('click',()=>editorTransform('left'));
+document.querySelector('#editor-right').addEventListener('click',()=>editorTransform('right'));
+document.querySelector('#editor-up').addEventListener('click',()=>editorTransform('up'));
+document.querySelector('#editor-down').addEventListener('click',()=>editorTransform('down'));
+document.querySelector('#editor-bigger').addEventListener('click',()=>editorTransform('bigger'));
+document.querySelector('#editor-smaller').addEventListener('click',()=>editorTransform('smaller'));
+document.querySelector('#editor-delete').addEventListener('click',()=>{
+  if(!editorSelected)return setEditorStatus('Selecione um objeto primeiro.');
+  const item=editorSelected;scene.remove(item.mesh);const i=solids.indexOf(item.mesh);if(i>=0)solids.splice(i,1);
+  item.mesh.geometry.dispose();item.mesh.material.dispose();editorItems=editorItems.filter(entry=>entry!==item);editorSelected=null;setEditorStatus('Objeto excluído. Salve para guardar.');
+});
+document.querySelector('#editor-duplicate').addEventListener('click',()=>{
+  if(!editorSelected)return setEditorStatus('Selecione um objeto primeiro.');
+  const copy={...editorSelected,mesh:undefined,x:editorSelected.x+1,z:editorSelected.z+1};editorItems.push(copy);createEditorMesh(copy);editorSelected=copy;setEditorStatus('Objeto duplicado.');
+});
+renderer.domElement.addEventListener('pointerdown',(event)=>{
+  if(!editorMode)return;
+  if(event.button===2){editorDragging=true;editorLastPointer={x:event.clientX,y:event.clientY};return;}
+  if(event.button!==0)return;
+  if(editorSelectAt(event))return;
+  const point=editorWorldPoint(event);
+  if(point)editorAdd(document.querySelector('#editor-type').value,point);
+});
+renderer.domElement.addEventListener('pointermove',(event)=>{
+  if(!editorMode||!editorDragging)return;
+  editorYaw-=(event.clientX-editorLastPointer.x)*.008;
+  editorPitch=Math.max(.18,Math.min(1.35,editorPitch+(event.clientY-editorLastPointer.y)*.006));
+  editorLastPointer={x:event.clientX,y:event.clientY};updateEditorCamera();
+});
+addEventListener('pointerup',()=>{editorDragging=false;});
+renderer.domElement.addEventListener('wheel',(event)=>{
+  if(!editorMode)return;editorDistance=THREE.MathUtils.clamp(editorDistance+event.deltaY*.035,8,85);updateEditorCamera();
+},{passive:true});
+document.addEventListener('keydown',(event)=>{
+  if(!editorMode)return;
+  const step=event.shiftKey?2:0.8;
+  const forward=new THREE.Vector3(-Math.sin(editorYaw),0,-Math.cos(editorYaw));
+  const right=new THREE.Vector3(Math.cos(editorYaw),0,-Math.sin(editorYaw));
+  if(event.code==='KeyW')editorCameraTarget.addScaledVector(forward,step);
+  if(event.code==='KeyS')editorCameraTarget.addScaledVector(forward,-step);
+  if(event.code==='KeyA')editorCameraTarget.addScaledVector(right,-step);
+  if(event.code==='KeyD')editorCameraTarget.addScaledVector(right,step);
+  if(['KeyW','KeyA','KeyS','KeyD'].includes(event.code)){event.preventDefault();updateEditorCamera();}
+});
+renderer.domElement.addEventListener('contextmenu',(event)=>{if(editorMode)event.preventDefault();});
+
 
 const weapon = new THREE.Group();
 camera.add(weapon);
