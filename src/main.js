@@ -441,6 +441,7 @@ function connect() {
       loadMap(msg.map);
       const alive = new Set(msg.players.map((player) => player.id));
       gameMode = msg.mode || 'ffa';
+      document.querySelector('#money').style.display = gameMode === 'mata-pombo' ? 'none' : '';
       myTeam = msg.players.find((player) => player.id === myId)?.team || null;
       msg.players.forEach((player) => {
         addRemote(player);
