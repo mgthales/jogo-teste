@@ -157,7 +157,7 @@ export function updateBot(bot, api, now, dt) {
 
     if (now - s.seenSince >= cfg.reaction && off < .14) {
       if (now - bot.lastShot > 450) s.burst = 0;
-      const spread = cfg.error * (1 + Math.min(s.burst, 10) * .08) * (moving ? 1.4 : 1);
+      const spread = cfg.error * (api.mataPombo ? .35 : 1) * (1 + Math.min(s.burst, 10) * .08) * (moving ? 1.4 : 1);
       const yaw = bot.yaw + gauss() * spread;
       const pitch = s.pitch + gauss() * spread * .7;
       const dir = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
