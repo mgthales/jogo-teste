@@ -493,7 +493,7 @@ export function buildMap(scene, solids, key) {
 
     // Copings metálicos no topo das duas paredes curvas.
     for (const z of [-halfLength/2, halfLength/2]) {
-      addSkate(new THREE.CylinderGeometry(.07,.07,halfWidth,.12,12),
+      addSkate(new THREE.CylinderGeometry(.07,.07,halfWidth,12,12),
         coping, skateX, .12 + topHeight + .16, skateZ + z)
         .rotation.z = Math.PI / 2;
     }
