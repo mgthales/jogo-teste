@@ -100,6 +100,8 @@ let kick = 0; // coice visual da arma
 let bloom = 0; // dispersão acumulada pela rajada
 let recoilPitch = 0; // quanto a câmera subiu e ainda vai voltar
 let moving = false;
+let crouching = false;
+let eyeHeight = 1.7;
 let flashUntil = 0;
 let dead = false;
 let roundOver = false;
@@ -596,6 +598,10 @@ document.addEventListener('keydown', (event) => {
     openPause();
     return;
   }
+  if (event.code === 'ControlLeft' || event.code === 'ControlRight') {
+    event.preventDefault();
+    crouching = true;
+  }
   keys[event.code] = true;
   if (event.code === 'Space' && onGround) {
     velocityY = gameMode === 'mata-pombo' ? 7.4 : 5.5;
@@ -610,6 +616,7 @@ document.addEventListener('keydown', (event) => {
 });
 document.addEventListener('keyup', (event) => {
   keys[event.code] = false;
+  if (event.code === 'ControlLeft' || event.code === 'ControlRight') crouching = false;
   if (event.code === 'Tab' && !roundOver) setScoreboard(false);
 });
 
@@ -623,6 +630,7 @@ function releaseInput() {
   triggerHeld = false;
   aimHeld = false;
   for (const code of Object.keys(keys)) keys[code] = false;
+  crouching = false;
   if (!roundOver) setScoreboard(false);
 }
 
@@ -869,10 +877,10 @@ function overlap(solid, position) {
 }
 
 // Empurra o jogador para fora de paredes e blocos mais altos que os pés
-function collide(position) {
+function collide(position, playerEyeHeight = EYE) {
   for (const solid of solids) {
     const o = overlap(solid, position);
-    if (!o || position.y - EYE >= o.top - STEP) continue;
+    if (!o || position.y - playerEyeHeight >= o.top - STEP) continue;
     if (o.x < o.z) position.x += Math.sign(o.dx || 1) * o.x;
     else position.z += Math.sign(o.dz || 1) * o.z;
   }
@@ -890,6 +898,10 @@ function groundAt(position, feet) {
 
 function update(dt) {
   if (!joined || shopOpen || settingsOpen || dead || roundOver) return;
+  const targetEyeHeight = crouching ? 1.05 : EYE;
+  const feetBeforeHeightChange = camera.position.y - eyeHeight;
+  eyeHeight = THREE.MathUtils.damp(eyeHeight, targetEyeHeight, 14, dt);
+  camera.position.y = feetBeforeHeightChange + eyeHeight;
   const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
   const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const move = new THREE.Vector3();
@@ -898,23 +910,23 @@ function update(dt) {
   if (keys.KeyD) move.add(right);
   if (keys.KeyA) move.sub(right);
   moving = move.lengthSq() > 0;
-  if (moving) move.normalize().multiplyScalar(((gameMode === 'mata-pombo' ? 7.2 : 6) - aim * (gameMode === 'mata-pombo' ? 1.2 : 2.8)) * dt);
+  if (moving) move.normalize().multiplyScalar(((gameMode === 'mata-pombo' ? 7.2 : 6) - aim * (gameMode === 'mata-pombo' ? 1.2 : 2.8)) * (crouching ? .48 : 1) * dt);
   camera.position.add(move);
   camera.position.x = THREE.MathUtils.clamp(camera.position.x, -21, 21);
   camera.position.z = THREE.MathUtils.clamp(camera.position.z, -21, 21);
-  collide(camera.position);
-  const feet = camera.position.y - EYE;
+  collide(camera.position, eyeHeight);
+  const feet = camera.position.y - eyeHeight;
   const ground = groundAt(camera.position, feet);
   velocityY -= (gameMode === 'mata-pombo' ? 5.2 : 14) * dt;
   camera.position.y += velocityY * dt;
-  onGround = camera.position.y - EYE <= ground;
+  onGround = camera.position.y - eyeHeight <= ground;
   if (onGround) {
-    camera.position.y = ground + EYE;
+    camera.position.y = ground + eyeHeight;
     velocityY = 0;
   }
   weapon.position.y = Math.sin(clock.elapsedTime * 10) * (moving ? .012 * (1 - aim * .85) : 0);
   if (triggerHeld && weaponInfo[currentWeapon].auto && canAct()) shoot();
-  send({ type: 'move', x: camera.position.x, y: camera.position.y - EYE, z: camera.position.z, yaw });
+  send({ type: 'move', x: camera.position.x, y: camera.position.y - eyeHeight, z: camera.position.z, yaw });
 }
 
 function animate() {
