@@ -178,7 +178,14 @@ mapSelect.addEventListener('change', () => {
 
 // Editor visual: coloca e transforma objetos sem sair do jogo.
 editorReady = true;
-document.querySelector('#open-editor').addEventListener('click', openMapEditor);
+// Atalho secreto: Insert abre o editor somente no menu inicial.
+document.addEventListener('keydown', (event) => {
+  if (event.code !== 'Insert' || editorMode || joined) return;
+  const overlay = document.querySelector('#overlay');
+  if (!overlay || getComputedStyle(overlay).display === 'none') return;
+  event.preventDefault();
+  openMapEditor();
+});
 document.querySelector('#editor-close').addEventListener('click', closeMapEditor);
 document.querySelector('#editor-save').addEventListener('click', () => setEditorStatus(saveEditorItems() ? 'Mapa salvo neste navegador!' : 'Não foi possível salvar neste navegador.'));
 document.querySelector('#editor-test').addEventListener('click', () => { saveEditorItems(); closeMapEditor(); document.querySelector('#play').click(); });
