@@ -275,7 +275,7 @@ export function buildMap(scene, solids, key) {
       return mesh;
     };
 
-    const cx = 13.35, cz = 0, width = 14.2, depth = 20.0;
+    const cx = 13.0, cz = 0, width = 11.0, depth = 15.0;
     // Piso esportivo verde, com faixa externa de concreto.
     add(new THREE.BoxGeometry(width + .8, .16, depth + .8), asphalt, cx, .02, cz);
     add(new THREE.BoxGeometry(width, .10, depth), turf, cx, .15, cz);
@@ -346,6 +346,23 @@ export function buildMap(scene, solids, key) {
     }
 
     group.add(court);
+
+    // Colisores invisíveis alinhados ao alambrado: impedem atravessar a tela.
+    // A entrada também fica bloqueada como um portão fechado.
+    const fenceCollision = new THREE.MeshBasicMaterial({
+      transparent: true, opacity: 0, depthWrite: false
+    });
+    const addFenceCollider = (x, z, w, d) => {
+      const collider = new THREE.Mesh(new THREE.BoxGeometry(w, fenceH, d), fenceCollision);
+      collider.position.set(x, fenceH / 2 + .24, z);
+      group.add(collider);
+      solids.push(collider);
+    };
+    const fenceThickness = .24;
+    addFenceCollider(cx, zF, width + .7, fenceThickness);
+    addFenceCollider(cx, zB, width + .7, fenceThickness);
+    addFenceCollider(xL, cz, fenceThickness, depth + .7);
+    addFenceCollider(xR, cz, fenceThickness, depth + .7);
   }
 
   scene.add(group);
