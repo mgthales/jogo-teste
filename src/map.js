@@ -135,7 +135,11 @@ const styles = {
   roof: ['#51443c', bricks, 1.6],
   wood: ['#79583a', crate, 1.4],
   water: ['#4e9ba6', ground, 2],
-  iron: ['#252a2a', metal, 1.4]
+  iron: ['#252a2a', metal, 1.4],
+  door: ['#573a2b', crate, 1.2],
+  windowGlass: ['#315b68', concrete, 1],
+  trim: ['#c8bda5', concrete, 1.4],
+  gableRoof: ['#51443c', bricks, 1.6]
 };
 
 const materials = new Map();
@@ -178,7 +182,25 @@ export function buildMap(scene, solids, key) {
   group.add(floor);
 
   for (const [type, x, z, w, d, h, base = 0] of [...mapWalls, ...blocks]) {
-    const geometry = new THREE.BoxGeometry(w, h, d);
+    let geometry;
+    if (type === 'gableRoof') {
+      // Telhado de duas águas: prisma triangular com cumeeira no eixo X.
+      const positions = [
+        -w/2,-h/2,-d/2,  w/2,-h/2,-d/2,  0,h/2,-d/2,
+        -w/2,-h/2, d/2,  w/2,-h/2, d/2,  0,h/2, d/2
+      ];
+      geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setIndex([
+        0,2,1, 3,4,5, // empenas
+        0,1,4, 0,4,3, // beiral
+        1,2,5, 1,5,4, // água direita
+        2,0,3, 2,3,5  // água esquerda
+      ]);
+      geometry.computeVertexNormals();
+    } else {
+      geometry = new THREE.BoxGeometry(w, h, d);
+    }
     const size = styles[type][2];
     if (size) tile(geometry, w, h, d, size);
     const mesh = new THREE.Mesh(geometry, material(type));

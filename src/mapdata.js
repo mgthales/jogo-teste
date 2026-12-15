@@ -207,18 +207,44 @@ const plazaBlocks = [
   ['water', 0, 0, 4.1, 2.2, .08, .48],
   ['stone', 0, 0, .35, .35, .75, .55],
 
-  // Igreja luterana ao norte: nave clara, torre e telhado escuro.
-  ['plaster', -5, -18, 12, .8, 5.2],
-  ['plaster', -10.6, -14.5, .8, 7, 5.2],
-  ['plaster', .6, -14.5, .8, 7, 5.2],
-  ['plaster', -5, -11, 12, .8, 5.2],
-  ['roof', -5, -14.5, 12.8, 7.8, .55, 5.15],
-  ['plaster', -5, -18.5, 3.2, 3.2, 10],
-  ['roof', -5, -18.5, 3.8, 3.8, .8, 10],
-  ['iron', -5, -18.5, .18, .18, 1.5, 10.8],
-  // Escadaria e entrada frontal da igreja.
+  // Igreja luterana: nave maior, telhado de duas águas e fachada frontal detalhada.
+  ['plaster', -5, -18, 12, .8, 5.6],
+  ['plaster', -10.6, -14.5, .8, 7, 5.6],
+  ['plaster', .6, -14.5, .8, 7, 5.6],
+  ['plaster', -5, -11, 12, .8, 5.6],
+  ['gableRoof', -5, -14.5, 13.2, 8.1, 2.3, 5.55],
+
+  // Torre frontal com base saliente, campanário aberto e cobertura.
+  ['plaster', -5, -18.6, 3.8, 3.8, 8.8],
+  ['trim', -5, -18.6, 4.15, 4.15, .28, 8.4],
+  ['plaster', -5, -18.6, 3.2, 3.2, 1.4, 8.9],
+  ['roof', -5, -18.6, 4.4, 4.4, 1.1, 10.2],
+  ['iron', -5, -18.6, .18, .18, 1.35, 11.25],
+  ['iron', -5, -18.6, .95, .12, .12, 11.8],
+  ['iron', -5, -18.6, .12, .95, .12, 11.8],
+
+  // Porta principal em arco visual simplificado, com moldura e degraus.
+  ['door', -5, -10.48, 1.65, .12, 3.15, .15],
+  ['trim', -5, -10.56, 2.05, .18, 3.5, .05],
+  ['plaster', -5, -10.68, 1.45, .1, .16, 3.48],
   ['stone', -5, -10.2, 5.5, 1.5, .25],
   ['stone', -5, -9.3, 4.2, 1.1, .2, .25],
+
+  // Janelas altas e estreitas nas laterais da nave.
+  ['windowGlass', -8.8, -10.48, 1.05, .12, 2.2, 1.7],
+  ['windowGlass', -1.2, -10.48, 1.05, .12, 2.2, 1.7],
+  ['trim', -8.8, -10.56, 1.3, .16, 2.45, 1.58],
+  ['trim', -1.2, -10.56, 1.3, .16, 2.45, 1.58],
+  ['windowGlass', -10.48, -14.5, .12, 1.15, 2.25, 1.7],
+  ['windowGlass', .48, -14.5, .12, 1.15, 2.25, 1.7],
+  ['windowGlass', -7.8, -18.48, 1.15, .12, 2.1, 1.7],
+  ['windowGlass', -2.2, -18.48, 1.15, .12, 2.1, 1.7],
+  // Faixa decorativa sob o telhado e contrafortes laterais.
+  ['trim', -5, -10.55, 11.8, .14, .22, 5.0],
+  ['trim', -10.52, -14.5, .14, 6.8, .22, 5.0],
+  ['trim', .52, -14.5, .14, 6.8, .22, 5.0],
+  ['plaster', -10.15, -14.5, .42, .55, 4.2, .05],
+  ['plaster', .15, -14.5, .42, .55, 4.2, .05],
 
   // Termômetro alto, monumento e relógio de sol.
   ['iron', -15.5, -2, .45, .45, 5.2],
