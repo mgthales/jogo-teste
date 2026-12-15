@@ -379,7 +379,7 @@ export function buildMap(scene, solids, key) {
     const blueRail = new THREE.MeshLambertMaterial({ color: 0x4b9bc4 });
     const concrete = new THREE.MeshLambertMaterial({ color: 0xbab6aa });
 
-    const sx = -13.2 * layoutScale, sz = 0;
+    const sx = -17.2 * layoutScale, sz = -7.0 * layoutScale;
     const sw = 10.2, sd = 11.5;
     const add = (geometry, mat, x, y, z, parent = social) => {
       const mesh = new THREE.Mesh(geometry, mat);
@@ -440,6 +440,60 @@ export function buildMap(scene, solids, key) {
     }
 
     group.add(social);
+
+    // Pista de skate ao lado do pergolado: plataforma de concreto e duas rampas.
+    const skate = new THREE.Group();
+    const skateConcrete = new THREE.MeshLambertMaterial({ color: 0xaaa99f });
+    const coping = new THREE.MeshLambertMaterial({ color: 0x555b5d });
+    const skateX = -6.0 * layoutScale, skateZ = -7.0 * layoutScale;
+    const skateW = 10.8, skateD = 12.0;
+    const addSkate = (geometry, mat, x, y, z, parent = skate) => {
+      const mesh = new THREE.Mesh(geometry, mat);
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      return mesh;
+    };
+    addSkate(new THREE.BoxGeometry(skateW, .22, skateD), skateConcrete, skateX, .02, skateZ);
+
+    // Rampas inclinadas tipo quarter-pipe, uma em cada extremidade da pista.
+    const makeRamp = (direction) => {
+      const profile = [
+        new THREE.Vector2(0, .14),
+        new THREE.Vector2(3.0, .14),
+        new THREE.Vector2(2.45, .42),
+        new THREE.Vector2(1.85, .95),
+        new THREE.Vector2(1.15, 1.55),
+        new THREE.Vector2(.42, 1.9),
+        new THREE.Vector2(0, 1.9)
+      ];
+      const shape = new THREE.Shape();
+      shape.moveTo(profile[0].x, profile[0].y);
+      for (let i=1;i<profile.length;i++) shape.lineTo(profile[i].x,profile[i].y);
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape,{depth:skateW-.5,bevelEnabled:false});
+      geo.rotateY(direction > 0 ? 0 : Math.PI);
+      const mesh = addSkate(geo, skateConcrete, skateX-(skateW-.5)/2, .12, skateZ-skateD/2+.25);
+      mesh.position.x = skateX-(skateW-.5)/2;
+      mesh.position.z = skateZ-skateD/2+.25;
+    };
+    makeRamp(1);
+    // Segunda rampa espelhada na extremidade oposta.
+    const ramp2 = addSkate(new THREE.BoxGeometry(skateW-.5, 1.05, 2.4), skateConcrete,
+      skateX, .66, skateZ+skateD/2-1.25);
+    ramp2.rotation.x = Math.PI;
+    // Bordas metálicas laterais nas rampas.
+    for (const x of [skateX-skateW/2+.25, skateX+skateW/2-.25]) {
+      addSkate(new THREE.BoxGeometry(.12,.12,skateD-.5),coping,x,.30,skateZ);
+    }
+    // Colisão simplificada da área de skate para não atravessar o piso.
+    const skateCollider = new THREE.Mesh(
+      new THREE.BoxGeometry(skateW,.28,skateD),
+      new THREE.MeshBasicMaterial({ transparent:true, opacity:0, depthWrite:false })
+    );
+    skateCollider.position.set(skateX,.02,skateZ);
+    group.add(skateCollider);
+    solids.push(skateCollider);
+    group.add(skate);
   }
 
   scene.add(group);
