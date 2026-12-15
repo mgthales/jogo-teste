@@ -3,9 +3,9 @@
 import { EYE, findPath, freeAt, lineOfSight, nearestFree, randomFree } from './world.js';
 
 export const DIFFICULTIES = {
-  facil: { label: 'fácil', reaction: 750, turn: 4, error: .07, fireFactor: 1.8, head: .1, fov: 1.0, sight: 30, speed: 4 },
-  normal: { label: 'normal', reaction: 450, turn: 7, error: .042, fireFactor: 1.3, head: .2, fov: 1.15, sight: 38, speed: 4.5 },
-  dificil: { label: 'difícil', reaction: 250, turn: 11, error: .022, fireFactor: 1.05, head: .35, fov: 1.3, sight: 45, speed: 5 }
+  facil: { label: 'fácil', reaction: 1100, turn: 2.8, error: .12, fireFactor: 2.6, head: .04, fov: .75, sight: 24, speed: 3.2 },
+  normal: { label: 'normal', reaction: 650, turn: 5.5, error: .065, fireFactor: 1.6, head: .12, fov: 1.0, sight: 34, speed: 4.2 },
+  dificil: { label: 'difícil', reaction: 350, turn: 9, error: .035, fireFactor: 1.2, head: .25, fov: 1.2, sight: 42, speed: 4.8 }
 };
 
 export const BOT_NAMES = ['Alfa', 'Bravo', 'Charlie', 'Delta', 'Eco', 'Foxtrot', 'Golf'];
@@ -172,7 +172,7 @@ export function updateBot(bot, api, now, dt) {
         s.strafeUntil = now + 500 + Math.random() * 900;
       }
       const right = [Math.cos(bot.yaw), -Math.sin(bot.yaw)];
-      moving = step(bot, right[0] * s.strafe, right[1] * s.strafe, 2.4 * dt);
+      moving = step(bot, right[0] * s.strafe, right[1] * s.strafe, cfg.speed * .55 * dt);
       if (!moving) s.strafe *= -1;
     }
 
