@@ -486,6 +486,8 @@ function connect() {
       velocityY = 0;
       onGround = true;
       dead = false;
+      crouching = false;
+      eyeHeight = EYE;
       reloading = null;
       health = 100;
       document.querySelector('#health').textContent = `${health} HP`;
@@ -926,7 +928,7 @@ function update(dt) {
   }
   weapon.position.y = Math.sin(clock.elapsedTime * 10) * (moving ? .012 * (1 - aim * .85) : 0);
   if (triggerHeld && weaponInfo[currentWeapon].auto && canAct()) shoot();
-  send({ type: 'move', x: camera.position.x, y: camera.position.y - eyeHeight, z: camera.position.z, yaw });
+  send({ type: 'move', x: camera.position.x, y: camera.position.y - eyeHeight, z: camera.position.z, yaw, crouching });
 }
 
 function animate() {

@@ -39,10 +39,13 @@ export function mapDistance(o, d, max = RANGE) {
 // Caixas de acerto de um jogador com os pés em (x, y, z). Batem com o boneco de player.js
 // com uma pequena folga, já que o boneco gira e as caixas não.
 const PAD = .05;
-function hitboxes({ x, y, z }) {
+function hitboxes({ x, y, z, crouching = false }) {
+  // Agachado, tronco e cabeça descem juntos; não sobra uma hitbox invisível na altura em pé.
+  const bodyTop = crouching ? .92 : 1.53;
+  const headTop = crouching ? 1.30 : 1.96;
   return [
-    { head: false, min: [x - .28 - PAD, y, z - .28 - PAD], max: [x + .28 + PAD, y + 1.53, z + .28 + PAD] },
-    { head: true, min: [x - .19 - PAD, y + 1.53, z - .19 - PAD], max: [x + .19 + PAD, y + 1.96 + PAD, z + .19 + PAD] }
+    { head: false, min: [x - .28 - PAD, y, z - .28 - PAD], max: [x + .28 + PAD, y + bodyTop, z + .28 + PAD] },
+    { head: true, min: [x - .19 - PAD, y + bodyTop, z - .19 - PAD], max: [x + .19 + PAD, y + headTop + PAD, z + .19 + PAD] }
   ];
 }
 

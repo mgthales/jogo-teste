@@ -103,7 +103,7 @@ function botShop(p){
 function respawn(p){
   clearTimeout(p.respawnTimer);cancelReload(p);
   for(const key of p.ownedWeapons)p.weaponAmmo[key]={ammo:WEAPONS[key].magazine,reserve:WEAPONS[key].reserve};
-  Object.assign(p,spawnPoint(p),{health:100,dead:false});
+  Object.assign(p,spawnPoint(p),{health:100,dead:false,crouching:false});
   if(p.bot){Object.assign(p,nearestFree(p.x,p.z));p.yaw=Math.atan2(p.x,p.z);resetBotState(p);botShop(p);}
   send(p.ws,{type:'respawn',x:p.x,z:p.z});sendEconomy(p);
 }
@@ -114,7 +114,7 @@ function resetPlayer(p){
 }
 function makePlayer(id,name,ws,bot=false){
   const p={id,name,team:null,x:0,y:0,z:0,yaw:0,health:100,ws,bot:bot?createBotState():null,rtt:0,history:[],
-    money:800,currentWeapon:'pistol',ownedWeapons:new Set(['knife','pistol']),weaponAmmo:{},lastShot:0,kills:0,deaths:0,dead:false,reloadTimer:null,respawnTimer:null};
+    money:800,currentWeapon:'pistol',ownedWeapons:new Set(['knife','pistol']),weaponAmmo:{},lastShot:0,kills:0,deaths:0,dead:false,crouching:false,reloadTimer:null,respawnTimer:null};
   return p;
 }
 const scores=()=>[...players.values()].map(({id,name,kills,deaths,team})=>({id,name,kills,deaths,team}));
@@ -154,13 +154,13 @@ function kill(shooter,target,headshot){
 // ---------- Histórico de posições para conferir tiros no passado ----------
 function record(now){
   for(const p of players.values()){
-    p.history.push({t:now,x:p.x,y:p.y,z:p.z,dead:p.dead});
+    p.history.push({t:now,x:p.x,y:p.y,z:p.z,dead:p.dead,crouching:!!p.crouching});
     while(p.history.length&&p.history[0].t<now-HISTORY_MS)p.history.shift();
   }
 }
 function positionAt(p,t,now){
   const h=p.history;
-  const points=[...h,{t:now,x:p.x,y:p.y,z:p.z,dead:p.dead}];
+  const points=[...h,{t:now,x:p.x,y:p.y,z:p.z,dead:p.dead,crouching:!!p.crouching}];
   if(t<=points[0].t)return points[0];
   for(let i=points.length-1;i>0;i--){
     const a=points[i-1],b=points[i];
@@ -168,7 +168,7 @@ function positionAt(p,t,now){
     if(a.dead||b.dead)return{dead:true};
     if(b.t===a.t||Math.hypot(b.x-a.x,b.z-a.z)>4)return t-a.t<b.t-t?a:b; // renasceu: não interpola
     const k=(t-a.t)/(b.t-a.t);
-    return{x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,z:a.z+(b.z-a.z)*k,dead:false};
+    return{x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,z:a.z+(b.z-a.z)*k,dead:false,crouching:k<.5?!!a.crouching:!!b.crouching};
   }
   return points[points.length-1];
 }
@@ -187,7 +187,7 @@ function fireWeapon(shooter,dir){
     const pos=positionAt(p,at,now);
     if(!pos.dead)targets.push({player:p,pos});
   }
-  const origin=[shooter.x,shooter.y+EYE,shooter.z];
+  const origin=[shooter.x,shooter.y+(shooter.crouching?1.05:EYE),shooter.z];
   const hit=traceShot(origin,dir,targets);
   // Todos (menos o atirador, que já desenhou o próprio tiro) recebem a linha do tiro para o traçante e a marca
   const r=v=>Math.round(v*1000)/1000;
@@ -300,6 +300,7 @@ wss.on('connection',ws=>{
       p.z=Math.max(-21,Math.min(21,Number(msg.z)||0));
       p.y=Math.max(0,Math.min(mataPomboMode()?9:5,Number(msg.y)||0));
       p.yaw=Number(msg.yaw)||0;
+      p.crouching=msg.crouching===true;
     }
     if(msg.type==='buy'){
       const p=players.get(id);if(!p||round.over)return;
@@ -359,7 +360,7 @@ setInterval(()=>{
   record(now);
   if(!round.over&&humans().length&&now>=round.endsAt)endRound();
   if(tick++%40===0)broadcast({type:'ping',t:now});
-  const state=[...players.values()].map(({id,name,team,x,y,z,yaw,health,kills,deaths,dead,currentWeapon,bot})=>({id,name,team,x,y,z,yaw,health,kills,deaths,dead,weapon:currentWeapon,bot:!!bot}));
+  const state=[...players.values()].map(({id,name,team,x,y,z,yaw,health,kills,deaths,dead,crouching,currentWeapon,bot})=>({id,name,team,x,y,z,yaw,health,kills,deaths,dead,crouching:!!crouching,weapon:currentWeapon,bot:!!bot}));
   broadcast({type:'state',players:state,round:round.number,timeLeft:round.over?0:Math.max(0,round.endsAt-now),killLimit:killLimit(),mode:game.mode,map:game.map,teamKills:game.teamKills});
 },50);
 
