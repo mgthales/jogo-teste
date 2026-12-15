@@ -819,7 +819,10 @@ function updateWeapon(dt) {
   }
   document.querySelector('#reload').classList.toggle('show', !!reloading);
   document.querySelector('#reload-fill').style.width = `${progress * 100}%`;
-  weapon.visible = !dead;
+  // SSG 08: com a luneta aberta, esconde o modelo 3D e mostra o retículo
+  const scoped = currentWeapon === 'scout' && aim > .9 && !dead;
+  document.querySelector('#scope').classList.toggle('on', scoped);
+  weapon.visible = !dead && !scoped;
   flash.visible = performance.now() < flashUntil;
   if (flash.visible) flash.rotation.z = Math.random() * Math.PI;
 

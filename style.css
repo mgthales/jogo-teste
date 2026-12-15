@@ -62,3 +62,13 @@ canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;z-index:2}.
 .feed-entry .team-A{color:#8ab4ff}.feed-entry .team-B{color:#ffb27a}#scoreboard tr.team-A td:first-child{color:#8ab4ff}#scoreboard tr.team-B td:first-child{color:#ffb27a}#scoreboard tr.team-header td{padding-top:12px;font-size:11px;letter-spacing:2px;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12)}#scoreboard tr.team-header.team-A td{color:#6fa3ff}#scoreboard tr.team-header.team-B td{color:#ffa861}
 #pause{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,8,11,.7);z-index:5}#pause.shop-hidden{display:none}
 .menu-btn{display:block;width:100%;margin-top:12px;padding:13px;border:1px solid #4a555d;background:transparent;color:#d0d4d6;font-weight:bold;letter-spacing:1px;cursor:pointer}.menu-btn:hover{background:#1c252b}.menu-btn.primary{background:#c89436;border-color:#c89436;color:#17130c}.menu-btn.primary:hover{background:#d9a544}.menu-btn.danger{border-color:#8f3a33;color:#f0a097}.menu-btn.danger:hover{background:#3a1b18}
+
+/* Luneta da SSG 08: lente circular, reticulo fino e borda preta */
+#scope{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .06s linear;background:radial-gradient(circle at center,transparent 0,transparent calc(min(46vh,46vw) - 2px),#000 min(46vh,46vw))}
+#scope.on{opacity:1}
+#scope svg{position:absolute;left:50%;top:50%;width:min(92vh,92vw);height:min(92vh,92vw);transform:translate(-50%,-50%);overflow:visible}
+#scope .thick{stroke:#000;stroke-width:1.4}
+#scope .thin{stroke:#000;stroke-width:.35}
+#scope .dot{fill:#d11}
+#scope .mil circle{fill:#000}
+#scope:after{content:"";position:absolute;left:50%;top:50%;width:min(92vh,92vw);height:min(92vh,92vw);transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 40px 6px rgba(0,0,0,.75)}

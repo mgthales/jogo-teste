@@ -9,6 +9,15 @@
   <div id="hud">
     <div class="topbar"><span>CLASSIC FPS</span><span id="status">Conectando...</span><span id="round">ROUND 1</span><span id="money">$800</span><span id="players">JOGADORES: 1</span></div>
     <div class="crosshair"><i></i><b></b></div>
+    <div id="scope" aria-hidden="true">
+      <svg viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid meet">
+        <line class="thick" x1="-100" y1="0" x2="-14" y2="0"/><line class="thick" x1="14" y1="0" x2="100" y2="0"/>
+        <line class="thick" x1="0" y1="-100" x2="0" y2="-14"/><line class="thick" x1="0" y1="14" x2="0" y2="100"/>
+        <line class="thin" x1="-14" y1="0" x2="14" y2="0"/><line class="thin" x1="0" y1="-14" x2="0" y2="14"/>
+        <circle class="dot" cx="0" cy="0" r=".6"/>
+        <g class="mil"><circle cx="-30" cy="0" r="1"/><circle cx="-50" cy="0" r="1"/><circle cx="-70" cy="0" r="1"/><circle cx="30" cy="0" r="1"/><circle cx="50" cy="0" r="1"/><circle cx="70" cy="0" r="1"/><circle cx="0" cy="30" r="1"/><circle cx="0" cy="50" r="1"/><circle cx="0" cy="70" r="1"/><circle cx="0" cy="-30" r="1"/><circle cx="0" cy="-50" r="1"/><circle cx="0" cy="-70" r="1"/></g>
+      </svg>
+    </div>
     <div class="bottom-left"><div id="health">100 HP</div><div id="weapon-name">PISTOLA</div><div id="ammo">12 / 48</div></div>
     <div id="teamscore"><span class="team-a" id="score-a">0</span><small id="score-limit">META 25</small><span class="team-b" id="score-b">0</span></div>
     <div id="feed"></div>
