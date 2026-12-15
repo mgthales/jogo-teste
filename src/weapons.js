@@ -216,33 +216,69 @@ function m4a1() {
   return g;
 }
 
+// Cilindro vazado (aberto nas pontas) com raios de trás e da frente, deitado para a frente.
+// Vazado para nunca tampar a visão enquanto a câmera passa pelo eixo da luneta.
+function hollow(group, u, y, rRear, rFront, length, color, x = 0) {
+  const mesh = add(group, new THREE.CylinderGeometry(rRear, rFront, length, 20, 1, true), color, x, y, -u);
+  mesh.rotation.x = Math.PI / 2;
+  return mesh;
+}
+
 function scout() {
   const g = new THREE.Group();
+  const SCOPE_Y = .145; // eixo da luneta = linha de visada (specs.scout.sightY)
+  // coronha de madeira com comb, almofada de borracha e cabo emborrachado
   profile(g, [[-.43, -.12], [-.12, -.12], [-.08, -.035], [-.16, .018], [-.39, .012], [-.45, -.045]], .055, WOOD);
+  profile(g, [[-.38, .012], [-.2, .018], [-.2, .04], [-.36, .034]], .05, WOOD_DARK);
+  profile(g, [[-.43, -.12], [-.45, -.045], [-.474, -.045], [-.454, -.12]], .058, POLYMER);
+  for (let i = 0; i < 3; i++) block(g, -.4 + i * .06, -.123, .035, .006, .05, DARK);
+  profile(g, [[-.06, -.045], [.025, -.045], [-.015, -.19], [-.11, -.17]], .048, POLYMER);
+  for (let i = 0; i < 4; i++) block(g, -.075 + i * .014, -.12 - i * .006, .006, .02, .052, BLACK);
+  // receptor, janela de ejeção e carregador de 10 tiros
   profile(g, [[-.13, -.045], [.19, -.045], [.19, .035], [-.13, .035]], .06, STEEL);
   profile(g, [[-.11, .035], [.16, .035], [.14, .065], [-.1, .065]], .052, DARK);
-  profile(g, [[-.06, -.045], [.025, -.045], [-.015, -.19], [-.11, -.17]], .048, POLYMER);
-  tube(g, .38, .005, .012, .42, STEEL);
-  tube(g, .62, .005, .016, .055, BLACK);
-  // Luneta alinhada ao centro da câmera: tubo vazado e sem trilho
-  // atravessando a linha de visão.
-  const scope = new THREE.Mesh(
-    new THREE.CylinderGeometry(.043, .043, .24, 20, 1, true),
-    mat(0x454b50)
-  );
-  scope.position.set(0, .145, -.04);
-  scope.rotation.x = Math.PI / 2;
-  g.add(scope);
-  for (const z of [.08, -.16]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(.043, .006, 8, 24), mat(STEEL));
-    ring.position.set(0, .145, z);
-    ring.rotation.x = Math.PI / 2;
-    g.add(ring);
+  block(g, .03, .02, .07, .024, .063, BLACK);
+  profile(g, [[.03, -.045], [.105, -.045], [.098, -.125], [.026, -.125]], .034, POLYMER);
+  block(g, .062, -.128, .08, .008, .038, BLACK);
+  // ferrolho e alavanca de manejo com bola
+  tube(g, -.06, .05, .014, .16, STEEL);
+  const handle = add(g, new THREE.CylinderGeometry(.006, .006, .075, 8), STEEL, .05, .036, .04);
+  handle.rotation.z = -Math.PI / 2 - .35;
+  add(g, new THREE.SphereGeometry(.012, 8, 6), POLYMER, .0855, .0225, .04);
+  // cano pesado, massa de mira e quebra-chama com fendas
+  tube(g, .27, .005, .018, .14, STEEL);
+  tube(g, .41, .005, .012, .46, STEEL);
+  block(g, .58, .03, .014, .024, .007, BLACK);
+  tube(g, .655, .005, .017, .06, BLACK);
+  for (const u of [.635, .655, .675]) {
+    block(g, u, .005, .008, .004, .04, STEEL);
+    block(g, u, .005, .008, .04, .004, STEEL);
   }
-  block(g, .02, .072, .12, .018, .075, DARK);
+  // guarda-mão de madeira sob o cano
+  profile(g, [[.1, -.048], [.43, -.04], [.43, .0], [.1, .0]], .05, WOOD_DARK);
+  block(g, .43, -.02, .014, .05, .054, DARK);
+  // luneta: tubo, campânulas, anel de zoom, torres e fixações
+  hollow(g, .03, SCOPE_Y, .033, .033, .22, DARK);
+  hollow(g, -.115, SCOPE_Y, .043, .033, .05, BLACK);
+  hollow(g, .185, SCOPE_Y, .033, .05, .08, BLACK);
+  hollow(g, -.072, SCOPE_Y, .038, .038, .02, BLACK);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(.047, 20), new THREE.MeshBasicMaterial({ color: 0x1b3a5c }));
+  lens.position.set(0, SCOPE_Y, -.222);
+  lens.rotation.y = Math.PI;
+  g.add(lens);
+  for (const u of [-.04, .11]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.036, .006, 8, 24), mat(STEEL));
+    ring.position.set(0, SCOPE_Y, -u);
+    g.add(ring);
+    block(g, u, .098, .03, .05, .026, STEEL);
+  }
+  add(g, new THREE.CylinderGeometry(.013, .013, .032, 10), STEEL, 0, SCOPE_Y + .045, -.05);
+  const turret = add(g, new THREE.CylinderGeometry(.013, .013, .032, 10), STEEL, .049, SCOPE_Y, -.05);
+  turret.rotation.z = Math.PI / 2;
+  block(g, .03, .072, .12, .018, .075, DARK);
   block(g, .12, .07, .09, .018, .07, DARK);
   tube(g, -.045, .005, .018, .09, SILVER_DARK, .045).rotation.set(0, 0, Math.PI / 2);
-  block(g, .0, -.055, .075, .012, .014, BLACK);
+  triggerGuard(g, .0, -.045);
   rightHand(g, -.075, -.085, .045);
   leftHand(g, .31, -.025, .06);
   return g;
@@ -266,7 +302,7 @@ const specs = {
   deagle: { sightY: .111, aimZ: -.55, muzzle: [.056, .37] },
   ak47: { sightY: .096, aimZ: -.6, muzzle: [.005, .72] },
   m4a1: { sightY: .12, aimZ: -.6, muzzle: [.005, .71] },
-  scout: { sightY: .145, aimZ: -.66, muzzle: [.005, .72] }
+  scout: { sightY: .145, aimZ: -.66, muzzle: [.005, .7] }
 };
 
 function muzzleFlash([y, u]) {
