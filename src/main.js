@@ -1116,8 +1116,8 @@ function updateWeapon(dt) {
       const phase = progress < .5 ? progress * 2 : (1 - progress) * 2;
       const eased = phase * phase * (3 - 2 * phase);
       const base = modelSwap.userData.hip;
-      modelSwap.position.set(base[0] + .08 * eased, base[1] - .34 * (1 - eased), base[2] + .12 * (1 - eased));
-      modelSwap.rotation.set(.03 + .55 * (1 - eased), .24 * (1 - eased), .42 * (1 - eased));
+      modelSwap.position.set(base[0] + .08 * eased, base[1] - .34 * eased, base[2] + .12 * eased);
+      modelSwap.rotation.set(.03 + .55 * eased, .24 * (1 - eased), .42 * eased);
     }
     if (progress >= 1) weaponSwap = null;
     if (weaponSwap) {
