@@ -179,11 +179,6 @@ const OASIS_SPAWNS = [
   [-16, 0], [16, 0]
 ];
 
-export const MAPS = {
-  arena: { name: 'Arena', blocks: ARENA_BLOCKS, spawns: SPAWNS, sky: 0x91a0a4, ground: '#8b8570' },
-  vila: { name: 'Vila do Deserto', blocks: VILLAGE_BLOCKS, spawns: SPAWNS, sky: 0xd8c29a, ground: '#c4a46c' },
-  distrito: { name: 'Distrito Industrial', blocks: INDUSTRIAL_BLOCKS, spawns: INDUSTRIAL_SPAWNS, sky: 0x9aa6aa, ground: '#62645f' },
-
 // ---------- Praça Dr. Arthur Gerhardt (Domingos Martins) ----------
 // Versão compacta inspirada nos jardins, fonte/lago, termômetro,
 // monumento ao imigrante e igreja luterana da praça real.
@@ -255,6 +250,12 @@ const PLAZA_SPAWNS = [
   [-7, -4], [7, 4], [-17, -4], [17, 4]
 ];
 
+export const MAPS = {
+  arena: { name: 'Arena', blocks: ARENA_BLOCKS, spawns: SPAWNS, sky: 0x91a0a4, ground: '#8b8570' },
+  vila: { name: 'Vila do Deserto', blocks: VILLAGE_BLOCKS, spawns: SPAWNS, sky: 0xd8c29a, ground: '#c4a46c' },
+  distrito: { name: 'Distrito Industrial', blocks: INDUSTRIAL_BLOCKS, spawns: INDUSTRIAL_SPAWNS, sky: 0x9aa6aa, ground: '#62645f' },
+
+  pracinha: { name: 'Praça de Domingos Martins', blocks: plazaBlocks, walls: [], spawns: PLAZA_SPAWNS, sky: 0x9fb4c0, ground: '#66845a' },
   pracinha: { name: 'Praça de Domingos Martins', blocks: plazaBlocks, walls: [], spawns: PLAZA_SPAWNS, sky: 0x9fb4c0, ground: '#66845a' },
   oasis: { name: 'Oásis do Canyon', blocks: OASIS_BLOCKS, walls: [], spawns: OASIS_SPAWNS, sky: 0xd9b982, ground: '#b99562' }
 };
