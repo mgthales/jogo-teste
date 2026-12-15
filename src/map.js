@@ -324,21 +324,21 @@ export function buildMap(scene, solids, key) {
       }
       for(let y=.42;y<=3.5;y+=.42) segments.push(x1,y,z1,x2,y,z2);
     };
-    // Deixa o vão central livre para o portão de entrada.
-    wirePanel(xL,zF,cx-.9,zF); wirePanel(cx+.9,zF,xR,zF);
+    // Abertura central de 2,5 unidades para entrar na quadra.
+    wirePanel(xL,zF,cx-1.25,zF); wirePanel(cx+1.25,zF,xR,zF);
     wirePanel(xL,zB,xR,zB);
     wirePanel(xL,zF,xL,zB); wirePanel(xR,zF,xR,zB);
     const wireGeo = new THREE.BufferGeometry();
     wireGeo.setAttribute('position',new THREE.Float32BufferAttribute(segments,3));
     court.add(new THREE.LineSegments(wireGeo,netMat));
 
-    // Portão de entrada frontal com duas folhas e puxadores.
+    // Entrada frontal permanentemente aberta, com laterais reforçadas.
     const gateZ = zF;
-    for (const x of [cx-.85,cx+.85]) {
-      add(new THREE.BoxGeometry(.07,2.25,.08),blue,x,.24+1.125,gateZ-.04);
+    for (const x of [cx-1.3,cx+1.3]) {
+      add(new THREE.BoxGeometry(.14,2.35,.14),blue,x,1.415,gateZ);
+      add(new THREE.BoxGeometry(.32,.12,.18),blueLight,x,2.62,gateZ);
     }
-    add(new THREE.BoxGeometry(1.7,.07,.08),blue,cx,2.46,gateZ-.04);
-    add(new THREE.BoxGeometry(.08,.42,.08),blueLight,cx,1.3,gateZ-.13);
+    // Pequena soleira rebaixada, sem bloquear a passagem.
 
     // Traves pequenas nas extremidades da quadra.
     for (const z of [cz-depth/2+1.0,cz+depth/2-1.0]) {
@@ -361,7 +361,9 @@ export function buildMap(scene, solids, key) {
       solids.push(collider);
     };
     const fenceThickness = .24;
-    addFenceCollider(cx, zF, width + .7, fenceThickness);
+    // Divide o colisor frontal em dois trechos e preserva o vão de entrada.
+    addFenceCollider((xL + cx - 1.25) / 2, zF, (cx - 1.25) - xL, fenceThickness);
+    addFenceCollider((cx + 1.25 + xR) / 2, zF, xR - (cx + 1.25), fenceThickness);
     addFenceCollider(cx, zB, width + .7, fenceThickness);
     addFenceCollider(xL, cz, fenceThickness, depth + .7);
     addFenceCollider(xR, cz, fenceThickness, depth + .7);
