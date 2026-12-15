@@ -16,6 +16,7 @@ const players=new Map();
 const PORT=Number(process.env.PORT||3001);
 const WEAPONS={
   knife:{price:0,damage:55,magazine:0,reserve:0,fireDelay:520,reloadTime:0},
+  scout:{price:0,damage:72,magazine:10,reserve:30,fireDelay:1150,reloadTime:2300},
   pistol:{price:0,damage:34,magazine:12,reserve:48,fireDelay:250,reloadTime:1300},
   deagle:{price:700,damage:60,magazine:7,reserve:35,fireDelay:450,reloadTime:1900},
   ak47:{price:2700,damage:34,magazine:30,reserve:90,fireDelay:105,reloadTime:2400},
@@ -38,6 +39,8 @@ const round={number:1,endsAt:Date.now()+ROUND_MS,over:null,timer:null};
 // mode: 'ffa' (todos contra todos) ou 'tdm' (equipes)
 const game={mode:'ffa',map:DEFAULT_MAP,teamKills:{A:0,B:0}};
 const teamMode=()=>game.mode==='tdm';
+const mataPomboMode=()=>game.mode==='mata-pombo';
+const allowedWeapons=()=>mataPomboMode()?new Set(['knife','scout']):new Set(Object.keys(WEAPONS));
 const enemies=(a,b)=>a!==b&&(!teamMode()||a.team!==b.team);
 const killLimit=()=>teamMode()?TEAM_KILL_LIMIT:KILL_LIMIT;
 const bots={difficulty:'normal'};
@@ -76,6 +79,7 @@ function startReload(p){
   },weapon.reloadTime);
 }
 function buyWeapon(p,key){
+  if(mataPomboMode())return'Neste modo, use apenas a SSG 08 e a faca.';
   const weapon=Object.hasOwn(WEAPONS,key)?WEAPONS[key]:null;
   if(!weapon)return'Arma inválida.';
   if(p.ownedWeapons.has(key))return'Você já possui essa arma.';
@@ -85,6 +89,11 @@ function buyWeapon(p,key){
 }
 // Bots compram o melhor fuzil que der; às vezes gastam na Desert Eagle
 function botShop(p){
+  if(mataPomboMode()){
+    cancelReload(p);p.ownedWeapons=new Set(['knife','scout']);p.currentWeapon='scout';
+    p.weaponAmmo.scout={ammo:WEAPONS.scout.magazine,reserve:WEAPONS.scout.reserve};
+    return;
+  }
   for(const key of ['m4a1','ak47'])if(!p.ownedWeapons.has(key)&&p.money>=WEAPONS[key].price){buyWeapon(p,key);return;}
   if(!p.ownedWeapons.has('deagle')&&p.money>=WEAPONS.deagle.price&&Math.random()<.4)buyWeapon(p,'deagle');
   const best=['m4a1','ak47','deagle','pistol'].find(k=>p.ownedWeapons.has(k));
@@ -98,7 +107,8 @@ function respawn(p){
   send(p.ws,{type:'respawn',x:p.x,z:p.z});sendEconomy(p);
 }
 function resetPlayer(p){
-  Object.assign(p,{kills:0,deaths:0,money:800,currentWeapon:'pistol',ownedWeapons:new Set(['knife','pistol']),weaponAmmo:{}});
+  const loadout=mataPomboMode()?['knife','scout']:['knife','pistol'];
+  Object.assign(p,{kills:0,deaths:0,money:800,currentWeapon:mataPomboMode()?'scout':'pistol',ownedWeapons:new Set(loadout),weaponAmmo:{}});
   respawn(p);
 }
 function makePlayer(id,name,ws,bot=false){
@@ -205,7 +215,7 @@ function rebalance(){
 }
 // Modo e mapa escolhidos por quem entra valem para a partida inteira
 function setMatch(mode,map,by){
-  const newMode=(mode==='ffa'||mode==='tdm')&&mode!==game.mode;
+  const newMode=(mode==='ffa'||mode==='tdm'||mode==='mata-pombo')&&mode!==game.mode;
   const newMap=Object.hasOwn(MAPS,map)&&map!==game.map;
   if(!newMode&&!newMap)return false;
   if(newMap){
@@ -275,6 +285,7 @@ wss.on('connection',ws=>{
       const count=Number(msg.bots);
       if(Number.isFinite(count)&&count>=0&&(count!==botList().length||msg.difficulty!==bots.difficulty))setBots(count,String(msg.difficulty||''),name);
       if(!reset)resetPlayer(player);
+      if(mataPomboMode())botShop(player);
       if(round.over)send(ws,{...round.over,nextIn:round.over.nextAt-Date.now()});
     }
     if(msg.type==='pong'){
@@ -286,7 +297,7 @@ wss.on('connection',ws=>{
       // Basic server-side bounds validation. Production games need stronger anti-cheat.
       p.x=Math.max(-21,Math.min(21,Number(msg.x)||0));
       p.z=Math.max(-21,Math.min(21,Number(msg.z)||0));
-      p.y=Math.max(0,Math.min(5,Number(msg.y)||0));
+      p.y=Math.max(0,Math.min(mataPomboMode()?9:5,Number(msg.y)||0));
       p.yaw=Number(msg.yaw)||0;
     }
     if(msg.type==='buy'){
@@ -296,7 +307,7 @@ wss.on('connection',ws=>{
     }
     if(msg.type==='switchWeapon'){
       const p=players.get(id);if(!p)return;const key=String(msg.weapon||'');
-      if(p.ownedWeapons.has(key)&&p.currentWeapon!==key){cancelReload(p);p.currentWeapon=key;sendEconomy(p);}
+      if(allowedWeapons().has(key)&&p.ownedWeapons.has(key)&&p.currentWeapon!==key){cancelReload(p);p.currentWeapon=key;sendEconomy(p);}
     }
     if(msg.type==='melee'){
       const p=players.get(id);const now=Date.now();
