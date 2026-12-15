@@ -224,21 +224,21 @@ function scout() {
   profile(g, [[-.06, -.045], [.025, -.045], [-.015, -.19], [-.11, -.17]], .048, POLYMER);
   tube(g, .38, .005, .012, .42, STEEL);
   tube(g, .62, .005, .016, .055, BLACK);
-  // Luneta vazada: o tubo sólido anterior bloqueava a câmera ao mirar.
+  // Luneta alinhada ao centro da câmera: tubo vazado e sem trilho
+  // atravessando a linha de visão.
   const scope = new THREE.Mesh(
-    new THREE.CylinderGeometry(.035, .035, .22, 16, 1, true),
-    mat(DARK)
+    new THREE.CylinderGeometry(.043, .043, .24, 20, 1, true),
+    mat(0x454b50)
   );
-  scope.position.set(0, .105, -.04);
+  scope.position.set(0, .145, -.04);
   scope.rotation.x = Math.PI / 2;
   g.add(scope);
-  for (const z of [.07, -.15]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(.035, .006, 8, 20), mat(STEEL));
-    ring.position.set(0, .105, z);
+  for (const z of [.08, -.16]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.043, .006, 8, 24), mat(STEEL));
+    ring.position.set(0, .145, z);
     ring.rotation.x = Math.PI / 2;
     g.add(ring);
   }
-  block(g, .04, .145, .23, .018, .035, BLACK);
   block(g, .02, .072, .12, .018, .075, DARK);
   block(g, .12, .07, .09, .018, .07, DARK);
   tube(g, -.045, .005, .018, .09, SILVER_DARK, .045).rotation.set(0, 0, Math.PI / 2);
