@@ -334,6 +334,7 @@ let dead = false;
 let roundOver = false;
 let reloading = null; // { start, duration }
 let scoreboardPlayers = [];
+let scoreboardSignature = '';
 let screenTimer = null;
 let hitmarkerTimeout = null;
 
@@ -348,6 +349,7 @@ const weaponInfo = {
 const weaponPrices = { knife: 0, pistol: 0, deagle: 700, ak47: 2700, m4a1: 3100, scout: 0 };
 const keys = {};
 const clock = new THREE.Clock();
+let lastMoveSent = 0;
 
 // Sons de armas em MP3 CC0, carregados do SFXMint (hotlink permitido).
 // Cada disparo usa uma cópia independente para permitir tiros sobrepostos.
@@ -691,10 +693,13 @@ function connect() {
       for (const id of remotePlayers.keys()) if (!alive.has(id)) removeRemote(id);
       document.querySelector('#players').textContent = `JOGADORES: ${msg.players.length}`;
       scoreboardPlayers = msg.players;
+      const nextScoreboardSignature = `${gameMode}|${myTeam}|${msg.players.map(p => `${p.id}:${p.name}:${p.kills}:${p.deaths}:${p.team}`).sort().join('|')}`;
+      const scoreboardChanged = nextScoreboardSignature !== scoreboardSignature;
+      if (scoreboardChanged) scoreboardSignature = nextScoreboardSignature;
       const seconds = Math.ceil(msg.timeLeft / 1000);
       document.querySelector('#round').textContent =
         `${gameMode === 'mata-pombo' ? 'MATA-POMBO' : `ROUND ${msg.round}`} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · META ${msg.killLimit}${gameMode === 'tdm' ? ' (EQUIPE)' : ''}`;
-      renderScoreboard();
+      if (scoreboardChanged) renderScoreboard();
     }
     if (msg.type === 'hit' && msg.target === myId) {
       showDamageFrom(msg.from);
@@ -1185,7 +1190,11 @@ function update(dt) {
   }
   weapon.position.y = Math.sin(clock.elapsedTime * 10) * (moving ? .012 * (1 - aim * .85) : 0);
   if (triggerHeld && weaponInfo[currentWeapon].auto && canAct()) shoot();
-  send({ type: 'move', x: camera.position.x, y: camera.position.y - eyeHeight, z: camera.position.z, yaw, crouching });
+  const now = performance.now();
+  if (now - lastMoveSent >= 50) {
+    lastMoveSent = now;
+    send({ type: 'move', x: camera.position.x, y: camera.position.y - eyeHeight, z: camera.position.z, yaw, crouching });
+  }
 }
 
 function animate() {

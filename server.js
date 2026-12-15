@@ -301,7 +301,7 @@ setInterval(()=>{
   if(round.over)return;
   botApi.players=[...players.values()];botApi.difficulty=bots.difficulty;botApi.mataPombo=mataPomboMode();
   for(const bot of botList())if(!bot.dead)updateBot(bot,botApi,now,dt);
-},30);
+},60);
 
 wss.on('connection',ws=>{
   const id=randomUUID();
