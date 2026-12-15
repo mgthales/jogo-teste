@@ -176,7 +176,12 @@ export function updateBot(bot, api, now, dt) {
       if (!moving) s.strafe *= -1;
     }
 
-    if (now - s.seenSince >= cfg.reaction && off < .14) {
+    // O bot pode ter se deslocado neste mesmo tick; confira a parede novamente
+    // usando a posição atual antes de autorizar qualquer disparo.
+    const clearShot = lineOfSight(eye(bot), [t.x, t.y + 1.2, t.z])
+      || lineOfSight(eye(bot), [t.x, t.y + 1.75, t.z]);
+
+    if (clearShot && now - s.seenSince >= cfg.reaction && off < .14) {
       if (now - bot.lastShot > 450) s.burst = 0;
       const spread = cfg.error * (api.mataPombo ? .35 : 1) * (1 + Math.min(s.burst, 10) * .08) * (moving ? 1.4 : 1);
       const yaw = bot.yaw + gauss() * spread;
