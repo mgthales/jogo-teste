@@ -110,12 +110,13 @@ let hitmarkerTimeout = null;
 
 const weaponInfo = {
   knife: { name: 'FACA', fireDelay: 520, magazine: 0, auto: false, aimFov: 75, recoil: 0, spread: 0 },
+  scout: { name: 'SSG 08', fireDelay: 1150, magazine: 10, auto: false, aimFov: 31, recoil: .035, spread: .0007 },
   pistol: { name: 'PISTOLA', fireDelay: 250, magazine: 12, auto: false, aimFov: 60, recoil: .014, spread: .012 },
   deagle: { name: 'DESERT EAGLE', fireDelay: 450, magazine: 7, auto: false, aimFov: 58, recoil: .045, spread: .014 },
   ak47: { name: 'AK-47', fireDelay: 105, magazine: 30, auto: true, aimFov: 48, recoil: .017, spread: .018 },
   m4a1: { name: 'M4A1', fireDelay: 85, magazine: 30, auto: true, aimFov: 45, recoil: .011, spread: .015 }
 };
-const weaponPrices = { knife: 0, pistol: 0, deagle: 700, ak47: 2700, m4a1: 3100 };
+const weaponPrices = { knife: 0, pistol: 0, deagle: 700, ak47: 2700, m4a1: 3100, scout: 0 };
 const keys = {};
 const clock = new THREE.Clock();
 
@@ -123,6 +124,7 @@ const clock = new THREE.Clock();
 // Cada disparo usa uma cópia independente para permitir tiros sobrepostos.
 const soundUrls = {
   pistol: 'https://sfxmint.com/dl/impact-gunshot-10.mp3',
+  scout: 'https://sfxmint.com/dl/impact-gunshot-22.mp3',
   deagle: 'https://sfxmint.com/dl/impact-gunshot-22.mp3',
   ak47: 'https://sfxmint.com/dl/impact-gunshot-26.mp3',
   m4a1: 'https://sfxmint.com/dl/impact-gunshot-30.mp3',
@@ -306,7 +308,7 @@ document.querySelector('#settings').addEventListener('click', (event) => {
 });
 
 function openShop() {
-  if (!joined || shopOpen || roundOver || settingsOpen) return;
+  if (!joined || shopOpen || roundOver || settingsOpen || gameMode === 'mata-pombo') return;
   shopOpen = true;
   releaseInput();
   document.querySelector('#shop').classList.remove('shop-hidden');
@@ -455,7 +457,7 @@ function connect() {
       scoreboardPlayers = msg.players;
       const seconds = Math.ceil(msg.timeLeft / 1000);
       document.querySelector('#round').textContent =
-        `ROUND ${msg.round} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · META ${msg.killLimit}${gameMode === 'tdm' ? ' (EQUIPE)' : ''}`;
+        `${gameMode === 'mata-pombo' ? 'MATA-POMBO' : `ROUND ${msg.round}`} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · META ${msg.killLimit}${gameMode === 'tdm' ? ' (EQUIPE)' : ''}`;
       renderScoreboard();
     }
     if (msg.type === 'hit' && msg.target === myId) {
@@ -595,11 +597,11 @@ document.addEventListener('keydown', (event) => {
   }
   keys[event.code] = true;
   if (event.code === 'Space' && onGround) {
-    velocityY = 5.5;
+    velocityY = gameMode === 'mata-pombo' ? 7.4 : 5.5;
     onGround = false;
   }
-  const primary = ['m4a1', 'ak47'].find((key) => ownedWeapons.includes(key));
-  const slots = { Digit1: primary, Digit2: 'pistol', Digit3: 'knife', Digit4: 'deagle' };
+  const primary = gameMode === 'mata-pombo' ? 'scout' : ['m4a1', 'ak47'].find((key) => ownedWeapons.includes(key));
+  const slots = gameMode === 'mata-pombo' ? { Digit1: 'scout', Digit2: 'knife' } : { Digit1: primary, Digit2: 'pistol', Digit3: 'knife', Digit4: 'deagle' };
   if (slots[event.code] && ownedWeapons.includes(slots[event.code])) {
     send({ type: 'switchWeapon', weapon: slots[event.code] });
   }
@@ -892,14 +894,14 @@ function update(dt) {
   if (keys.KeyD) move.add(right);
   if (keys.KeyA) move.sub(right);
   moving = move.lengthSq() > 0;
-  if (moving) move.normalize().multiplyScalar((6 - aim * 2.8) * dt);
+  if (moving) move.normalize().multiplyScalar(((gameMode === 'mata-pombo' ? 7.2 : 6) - aim * (gameMode === 'mata-pombo' ? 1.2 : 2.8)) * dt);
   camera.position.add(move);
   camera.position.x = THREE.MathUtils.clamp(camera.position.x, -21, 21);
   camera.position.z = THREE.MathUtils.clamp(camera.position.z, -21, 21);
   collide(camera.position);
   const feet = camera.position.y - EYE;
   const ground = groundAt(camera.position, feet);
-  velocityY -= 14 * dt;
+  velocityY -= (gameMode === 'mata-pombo' ? 5.2 : 14) * dt;
   camera.position.y += velocityY * dt;
   onGround = camera.position.y - EYE <= ground;
   if (onGround) {
