@@ -80,16 +80,30 @@ const MARGIN = .42;
 let blocked = new Uint8Array(N * N);
 
 // Troca o mapa usado nos tiros e refaz a grade de navegação
-export function setWorldMap(key) {
+export function setWorldMap(key, customItems = []) {
   const scale = MAP_LAYOUT_SCALE[key] ?? 1;
   const mapWalls = MAPS[key].walls ?? WALLS;
   HALF = key === 'pracinha' ? 30 : 21;
   N = Math.round(HALF * 2 / CELL) + 1;
   blocked = new Uint8Array(N * N);
-  BOXES = [...mapWalls, ...MAPS[key].blocks].map(([, x, z, w, d, h, base = 0]) => ({
+  const baseBoxes = [...mapWalls, ...MAPS[key].blocks].map(([, x, z, w, d, h, base = 0]) => ({
     min: [x * scale - w / 2, base, z * scale - d / 2],
     max: [x * scale + w / 2, base + h, z * scale + d / 2]
   }));
+  const customBoxes = customItems.filter(item => item.type !== 'tree').map(item => {
+    const dimensions = item.type === 'wall' ? [5,.45,2.8]
+      : item.type === 'floor' ? [5,5,.18]
+      : item.type === 'pillar' ? [1.3,1.3,3.2]
+      : item.type === 'ramp' ? [5,4,.35] : [2.2,2.2,1.5];
+    const sx = Math.max(.1,Number(item.sx)||1), sy = Math.max(.1,Number(item.sy)||1), sz = Math.max(.1,Number(item.sz)||1);
+    const w = dimensions[0]*sx, d = dimensions[1]*sz, h = dimensions[2]*sy;
+    const x = Number(item.x)||0, y = Number(item.y)||0, z = Number(item.z)||0;
+    const angle = Number(item.ry)||0;
+    const rw = Math.abs(Math.cos(angle))*w/2 + Math.abs(Math.sin(angle))*d/2;
+    const rd = Math.abs(Math.sin(angle))*w/2 + Math.abs(Math.cos(angle))*d/2;
+    return {min:[x-rw,y-h/2,z-rd],max:[x+rw,y+h/2,z+rd]};
+  });
+  BOXES = [...baseBoxes, ...customBoxes];
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
       const x = -HALF + i * CELL;

@@ -39,9 +39,16 @@ const editorRaycaster = new THREE.Raycaster();
 const editorPointer = new THREE.Vector2();
 const editorGround = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function editorStorageKey() { return 'classicfps-editor-' + (currentMap || 'arena'); }
-function saveEditorItems() {
-  try { localStorage.setItem(editorStorageKey(), JSON.stringify(editorItems.map(({type,x,y,z,rx,ry,rz,sx,sy,sz,color})=>({type,x,y,z,rx,ry,rz,sx,sy,sz,color})))); return true; }
-  catch { return false; }
+async function saveEditorItems() {
+  const items=editorItems.map(({type,x,y,z,rx,ry,rz,sx,sy,sz,color})=>({type,x,y,z,rx,ry,rz,sx,sy,sz,color}));
+  try {
+    const response=await fetch('/api/maps/'+encodeURIComponent(currentMap)+'/edit',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({items})});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||'Falha ao salvar');
+    localStorage.setItem(editorStorageKey(),JSON.stringify(items));
+    setEditorStatus('Mapa salvo no servidor! As alterações já valem na próxima partida.');
+    return true;
+  } catch(error) { setEditorStatus('Erro ao salvar no servidor: '+error.message); return false; }
 }
 function createEditorMesh(item) {
   const materials = {
@@ -78,12 +85,18 @@ function removeEditorItems() {
   editorItems = [];
   editorSelected = null;
 }
-function restoreEditorItems() {
+async function restoreEditorItems() {
   removeEditorItems();
   try {
-    const saved = JSON.parse(localStorage.getItem(editorStorageKey()) || '[]');
-    if (Array.isArray(saved)) editorItems = saved.map(item => ({...item}));
-  } catch { editorItems = []; }
+    const response=await fetch('/api/maps/'+encodeURIComponent(currentMap)+'/edit');
+    if(!response.ok)throw new Error('Servidor indisponível');
+    const data=await response.json();
+    editorItems=Array.isArray(data.items)?data.items.map(item=>({...item})): [];
+    localStorage.setItem(editorStorageKey(),JSON.stringify(editorItems));
+  } catch {
+    try { const saved=JSON.parse(localStorage.getItem(editorStorageKey())||'[]'); editorItems=Array.isArray(saved)?saved.map(item=>({...item})):[]; }
+    catch { editorItems=[]; }
+  }
   editorItems.forEach(createEditorMesh);
 }
 function updateEditorCamera() {
@@ -187,9 +200,9 @@ document.addEventListener('keydown', (event) => {
   openMapEditor();
 });
 document.querySelector('#editor-close').addEventListener('click', closeMapEditor);
-document.querySelector('#editor-save').addEventListener('click', () => setEditorStatus(saveEditorItems() ? 'Mapa salvo neste navegador!' : 'Não foi possível salvar neste navegador.'));
-document.querySelector('#editor-test').addEventListener('click', () => { saveEditorItems(); closeMapEditor(); document.querySelector('#play').click(); });
-document.querySelector('#editor-reset').addEventListener('click', () => { if(confirm('Apagar todos os objetos criados neste mapa?')) { removeEditorItems(); saveEditorItems(); setEditorStatus('Objetos criados removidos.'); } });
+document.querySelector('#editor-save').addEventListener('click', () => { void saveEditorItems(); });
+document.querySelector('#editor-test').addEventListener('click', async () => { if(await saveEditorItems()) { closeMapEditor(); document.querySelector('#play').click(); } });
+document.querySelector('#editor-reset').addEventListener('click', () => { if(confirm('Apagar todos os objetos criados neste mapa?')) { removeEditorItems(); void saveEditorItems(); setEditorStatus('Objetos criados removidos.'); } });
 document.querySelector('#editor-left').addEventListener('click',()=>editorTransform('left'));
 document.querySelector('#editor-right').addEventListener('click',()=>editorTransform('right'));
 document.querySelector('#editor-up').addEventListener('click',()=>editorTransform('up'));
@@ -624,6 +637,12 @@ function connect() {
       document.querySelector('#players').textContent = `JOGADORES: ${msg.players.length + 1}`;
     }
     if (msg.type === 'map') loadMap(msg.map);
+    if (msg.type === 'mapEdits' && msg.map === currentMap) {
+      removeEditorItems();
+      editorItems = Array.isArray(msg.items) ? msg.items.map(item=>({...item})) : [];
+      editorItems.forEach(createEditorMesh);
+      try { localStorage.setItem(editorStorageKey(),JSON.stringify(msg.items||[])); } catch {}
+    }
     if (msg.type === 'state') {
       loadMap(msg.map);
       const alive = new Set(msg.players.map((player) => player.id));

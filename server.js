@@ -3,6 +3,7 @@ import { createServer } from 'http';
 import { WebSocketServer } from 'ws';
 import { randomUUID } from 'crypto';
 import path from 'path';
+import { readFile, writeFile } from 'fs/promises';
 import { fileURLToPath } from 'url';
 import { DEFAULT_MAP, MAPS, MAP_LAYOUT_SCALE } from './src/mapdata.js';
 import { EYE, nearestFree, setWorldMap, traceShot } from './server/world.js';
@@ -10,6 +11,38 @@ import { BOT_NAMES, DIFFICULTIES, createBotState, onBotDamaged, onShotHeard, res
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const app=express();
+app.use(express.json({limit:'1mb'}));
+const mapEditsFile=path.join(path.dirname(fileURLToPath(import.meta.url)),'map-edits.json');
+let customMapEdits={};
+try { customMapEdits=JSON.parse(await readFile(mapEditsFile,'utf8')); } catch { customMapEdits={}; }
+app.get('/api/maps/:map/edit', (req,res)=>{
+  const key=req.params.map;
+  if(!Object.hasOwn(MAPS,key))return res.status(404).json({error:'Mapa não encontrado.'});
+  res.json({map:key,items:customMapEdits[key]||[]});
+});
+app.put('/api/maps/:map/edit', async (req,res)=>{
+  const key=req.params.map;
+  if(!Object.hasOwn(MAPS,key))return res.status(404).json({error:'Mapa não encontrado.'});
+  const items=req.body?.items;
+  if(!Array.isArray(items)||items.length>500)return res.status(400).json({error:'Lista de objetos inválida (máximo 500).'});
+  const allowed=new Set(['wall','block','floor','pillar','ramp','tree']);
+  const clean=[];
+  for(const item of items){
+    if(!item||!allowed.has(item.type))return res.status(400).json({error:'Tipo de objeto inválido.'});
+    const values=['x','y','z','rx','ry','rz','sx','sy','sz'];
+    if(values.some(k=>!Number.isFinite(Number(item[k]??0))))return res.status(400).json({error:'Transformação inválida.'});
+    const entry={type:item.type};
+    for(const k of values)entry[k]=Number(item[k]??(k.startsWith('s')?1:0));
+    if(item.color!==undefined)entry.color=Math.max(0,Math.min(0xffffff,Number(item.color)||0));
+    clean.push(entry);
+  }
+  customMapEdits[key]=clean;
+  try { await writeFile(mapEditsFile,JSON.stringify(customMapEdits,null,2)); }
+  catch { return res.status(500).json({error:'Não foi possível gravar o mapa no servidor.'}); }
+  if(game.map===key)setWorldMap(key,clean);
+  broadcast({type:'mapEdits',map:key,items:clean});
+  res.json({ok:true,map:key,count:clean.length});
+});
 const server=createServer(app);
 const wss=new WebSocketServer({server});
 const players=new Map();
@@ -35,6 +68,7 @@ const MAX_BOTS=7;
 const INTERP_MS=90;
 const MAX_REWIND_MS=300;
 const HISTORY_MS=1000;
+setWorldMap(DEFAULT_MAP,customMapEdits[DEFAULT_MAP]||[]);
 const round={number:1,endsAt:Date.now()+ROUND_MS,over:null,timer:null};
 // mode: 'ffa' (todos contra todos) ou 'tdm' (equipes)
 const game={mode:'ffa',map:DEFAULT_MAP,teamKills:{A:0,B:0}};
@@ -221,7 +255,7 @@ function setMatch(mode,map,by){
   const newMap=Object.hasOwn(MAPS,map)&&map!==game.map;
   if(!newMode&&!newMap)return false;
   if(newMap){
-    game.map=map;setWorldMap(map);
+    game.map=map;setWorldMap(map,customMapEdits[map]||[]);
     broadcast({type:'map',map});
     if(by)feed(`${by} mudou o mapa para ${MAPS[map].name}. Novo round!`);
   }
