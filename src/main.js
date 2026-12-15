@@ -326,6 +326,9 @@ let aim = 0; // 0 = arma na cintura, 1 = mirando
 let kick = 0; // coice visual da arma
 let bloom = 0; // dispersão acumulada pela rajada
 let recoilPitch = 0; // quanto a câmera subiu e ainda vai voltar
+let recoilYaw = 0;
+let recoilBurst = 0;
+let weaponSwap = null;
 let moving = false;
 let crouching = false;
 let eyeHeight = 1.7;
@@ -391,10 +394,32 @@ function playSound(name, options = {}) {
 }
 
 function playGunshot(type) {
-  const variation = type === 'ak47' || type === 'm4a1'
-    ? 0.97 + Math.random() * 0.06
-    : 0.99 + Math.random() * 0.025;
-  playSound(type, { playbackRate: variation });
+  const pitch = { pistol: 1.08, scout: .88, deagle: .76, ak47: 1.02, m4a1: 1.16 };
+  const variation = (pitch[type] || 1) * (.985 + Math.random() * .03);
+  const volume = { pistol: .78, scout: .95, deagle: 1, ak47: .9, m4a1: .82 };
+  playSound(type, { playbackRate: variation, volume: volume[type] ?? .85 });
+}
+
+// Confirmação curta e sintética: não depende de baixar outro arquivo de áudio.
+let audioContext;
+function playHitConfirm(killed = false) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    audioContext ||= new AudioCtx();
+    if (audioContext.state === 'suspended') audioContext.resume();
+    const now = audioContext.currentTime;
+    const osc = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(killed ? 1120 : 760, now);
+    osc.frequency.exponentialRampToValueAtTime(killed ? 620 : 520, now + .075);
+    gain.gain.setValueAtTime(.0001, now);
+    gain.gain.exponentialRampToValueAtTime(killed ? .12 : .075, now + .008);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + .09);
+    osc.connect(gain); gain.connect(audioContext.destination);
+    osc.start(now); osc.stop(now + .095);
+  } catch { /* áudio opcional */ }
 }
 
 // Tiro de outro jogador ou bot: mais baixo quanto mais longe
@@ -435,16 +460,29 @@ function removeRemote(id) {
   }
 }
 
-function equipVisualWeapon(type) {
+function attachWeaponModel(type) {
   const model = createWeaponModel(type);
-  if (weapon.children[0] === model) return;
   weapon.clear();
   weapon.add(model);
   model.userData.flash.visible = false;
+  model.position.set(...model.userData.hip);
+  model.rotation.set(.03, .24, 0);
+}
+
+function equipVisualWeapon(type) {
+  if (weapon.children[0] === createWeaponModel(type)) return;
   triggerHeld = false;
+  aimHeld = false;
   reloading = null;
   bloom = 0;
   kick = 0;
+  recoilBurst = 0;
+  if (!weapon.children.length) {
+    attachWeaponModel(type);
+    return;
+  }
+  // Abaixa a arma atual antes de trocar; a nova entra de baixo para cima.
+  weaponSwap = { start: performance.now(), duration: 300, nextType: type, switched: false };
 }
 
 function updateEconomyHud() {
@@ -720,6 +758,9 @@ function connect() {
       yaw = Math.atan2(msg.x, msg.z); // renasce olhando para o centro
       pitch = 0;
       recoilPitch = 0;
+      recoilYaw = 0;
+      recoilBurst = 0;
+      weaponSwap = null;
       applyLook();
       velocityY = 0;
       onGround = true;
@@ -766,6 +807,7 @@ function connect() {
     if (msg.type === 'purchase') showShopMessage(msg.message, msg.ok);
     if (msg.type === 'hitConfirm') {
       showHitmarker(!!msg.killed);
+      playHitConfirm(!!msg.killed);
       if (msg.headshot) showHeadshot();
     }
     if (msg.type === 'feed') addFeed(msg);
@@ -862,7 +904,7 @@ document.addEventListener('keyup', (event) => {
 
 function reload() {
   const capacity = weaponInfo[currentWeapon]?.magazine || 0;
-  if (dead || roundOver || reloading || ammo >= capacity || reserve <= 0) return;
+  if (dead || roundOver || reloading || weaponSwap || ammo >= capacity || reserve <= 0) return;
   send({ type: 'reload' }); // o servidor responde com a duração
 }
 
@@ -889,7 +931,7 @@ function shoot() {
   }
   const info = weaponInfo[currentWeapon];
   const now = performance.now();
-  if (reloading || now - lastShot < info.fireDelay) return;
+  if (reloading || weaponSwap || now - lastShot < info.fireDelay) return;
   if (ammo <= 0) {
     triggerHeld = false;
     playEmptySound();
@@ -912,10 +954,23 @@ function shoot() {
   send({ type: 'shoot', dx: direction.x, dy: direction.y, dz: direction.z });
   drawOwnShot(raycaster.ray);
 
-  const climb = info.recoil * (1 - aim * .4);
+  // Padrão de recuo por arma: rajadas sobem e alternam levemente para os lados.
+  const patterns = {
+    pistol: [.9, 1.05, .92, 1.12], deagle: [1.25, .9, 1.15],
+    ak47: [1, 1.12, 1.2, 1.28, 1.18, 1.32],
+    m4a1: [.82, .9, .98, 1.04, 1.1, 1.14],
+    scout: [1.35]
+  };
+  const pattern = patterns[currentWeapon] || [1];
+  const step = recoilBurst++ % pattern.length;
+  const adsControl = aim > .5 ? .58 : 1;
+  const climb = info.recoil * pattern[step] * adsControl;
+  const sidePattern = (step % 2 === 0 ? 1 : -1) * (currentWeapon === 'ak47' ? .72 : .42);
+  const side = sidePattern * climb + (Math.random() - .5) * climb * .18;
   pitch += climb;
-  recoilPitch += climb * .7;
-  yaw += (Math.random() - .5) * climb * .5;
+  recoilPitch += climb * .72;
+  yaw += side;
+  recoilYaw += side * .58;
   applyLook();
   kick = 1;
   bloom = Math.min(.05, bloom + info.spread * .45);
@@ -1032,10 +1087,13 @@ function updateWeapon(dt) {
   aim += ((aimHeld && !shopOpen && !reloading ? 1 : 0) - aim) * Math.min(1, dt * 14);
   kick *= Math.exp(-dt * 16);
   bloom *= Math.exp(-dt * 7);
-  const recover = recoilPitch * Math.min(1, dt * 8);
-  if (recover > .00001) {
+  const recover = recoilPitch * Math.min(1, dt * 7.5);
+  const recoverSide = recoilYaw * Math.min(1, dt * 5.5);
+  if (Math.abs(recover) > .00001 || Math.abs(recoverSide) > .00001) {
     recoilPitch -= recover;
+    recoilYaw -= recoverSide;
     pitch -= recover;
+    yaw -= recoverSide;
     applyLook();
   }
 
@@ -1045,7 +1103,31 @@ function updateWeapon(dt) {
     camera.updateProjectionMatrix();
   }
 
+  // Troca em duas etapas: recua a arma antiga, troca no ponto baixo e apresenta a nova.
+  if (weaponSwap) {
+    const elapsed = performance.now() - weaponSwap.start;
+    const progress = Math.min(1, elapsed / weaponSwap.duration);
+    if (progress >= .5 && !weaponSwap.switched) {
+      attachWeaponModel(weaponSwap.nextType);
+      weaponSwap.switched = true;
+    }
+    const modelSwap = weapon.children[0];
+    if (modelSwap) {
+      const phase = progress < .5 ? progress * 2 : (1 - progress) * 2;
+      const eased = phase * phase * (3 - 2 * phase);
+      const base = modelSwap.userData.hip;
+      modelSwap.position.set(base[0] + .08 * eased, base[1] - .34 * (1 - eased), base[2] + .12 * (1 - eased));
+      modelSwap.rotation.set(.03 + .55 * (1 - eased), .24 * (1 - eased), .42 * (1 - eased));
+    }
+    if (progress >= 1) weaponSwap = null;
+    if (weaponSwap) {
+      document.querySelector('#reload').classList.remove('show');
+      return;
+    }
+  }
+
   const model = weapon.children[0];
+  if (!model) return;
   const { hip, aim: sights, flash } = model.userData;
   const push = kick * (.05 - aim * .025);
   model.position.set(
@@ -1055,15 +1137,24 @@ function updateWeapon(dt) {
   );
   model.rotation.set((.03 + kick * .07) * (1 - aim), .24 * (1 - aim), 0);
 
-  // Recarga: a arma abaixa e gira, depois volta
+  // Recarga com sequência visual: abaixa, manipula o carregador, arma o ferrolho e retorna.
   const progress = reloading ? Math.min(1, (performance.now() - reloading.start) / reloading.duration) : 0;
   if (reloading) {
-    const lowered = Math.max(0, Math.min(1, progress * 5, (1 - progress) * 5));
-    const shake = Math.sin(progress * Math.PI * 6) * .012 * lowered;
-    model.position.y -= .07 * lowered - shake;
-    model.rotation.x -= .35 * lowered;
-    model.rotation.z = .6 * lowered;
-    if (progress >= 1) reloading = null;
+    const dip = Math.sin(Math.min(1, progress * 1.35) * Math.PI / 2);
+    const seat = Math.max(0, Math.min(1, (progress - .48) * 7));
+    const bolt = Math.max(0, Math.min(1, (progress - .76) * 8));
+    const settle = Math.max(0, Math.min(1, (1 - progress) * 7));
+    const handMotion = Math.sin(progress * Math.PI * 10) * .012;
+    model.position.y -= .19 * dip * settle + handMotion;
+    model.position.x += .055 * dip * settle;
+    model.rotation.x -= .58 * dip * settle;
+    model.rotation.z = .72 * dip * settle;
+    // Pequeno tranco no fim simula o ferrolho voltando à posição.
+    model.position.z += bolt * (1 - bolt) * .045;
+    if (progress >= 1) {
+      reloading = null;
+      kick = Math.max(kick, .22);
+    }
   }
   document.querySelector('#reload').classList.toggle('show', !!reloading);
   document.querySelector('#reload-fill').style.width = `${progress * 100}%`;
