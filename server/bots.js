@@ -22,12 +22,14 @@ export function createBotState() {
     damagedBy: null, damagedAt: 0,
     strafe: 1, strafeUntil: 0,
     burst: 0, pitch: 0,
+    vy: 0, jumpAt: 0,
     stuckCheck: { at: 0, x: 0, z: 0 }
   };
 }
 
 export function resetBotState(bot) {
   Object.assign(bot.bot, createBotState());
+  bot.y = 0;
 }
 
 export function onBotDamaged(bot, attacker, now) {
@@ -45,6 +47,23 @@ export function onShotHeard(bots, shooter, now) {
       bot.bot.heard = { x: shooter.x, z: shooter.z };
       bot.bot.heardAt = now;
     }
+  }
+}
+
+// Mata-Pombo: mesma física do jogador no cliente (pulo 7,4 e gravidade 5,2),
+// com o bot quicando sem parar, um pouco defasado a cada aterrissagem
+const JUMP_SPEED = 7.4, GRAVITY = 5.2;
+function hop(bot, now, dt) {
+  const s = bot.bot;
+  if (bot.y > 0 || s.vy > 0) {
+    s.vy -= GRAVITY * dt;
+    bot.y = Math.max(0, bot.y + s.vy * dt);
+    if (bot.y === 0) {
+      s.vy = 0;
+      s.jumpAt = now + Math.random() * 300;
+    }
+  } else if (now >= s.jumpAt) {
+    s.vy = JUMP_SPEED;
   }
 }
 
@@ -114,6 +133,8 @@ export function updateBot(bot, api, now, dt) {
   const s = bot.bot;
   const cfg = DIFFICULTIES[api.difficulty] || DIFFICULTIES.normal;
   if (!freeAt(bot.x, bot.z)) Object.assign(bot, nearestFree(bot.x, bot.z));
+  if (api.mataPombo) hop(bot, now, dt);
+  else if (bot.y) { bot.y = 0; s.vy = 0; }
 
   const seen = visibleEnemy(bot, api, cfg, now);
   if (seen) {
