@@ -179,96 +179,71 @@ const OASIS_SPAWNS = [
   [-16, 0], [16, 0]
 ];
 
-// ---------- Praça Dr. Arthur Gerhardt (Domingos Martins) ----------
-// Versão compacta inspirada nos jardins, fonte/lago, termômetro,
-// monumento ao imigrante e igreja luterana da praça real.
+// ---------- Praça Domingos José Martins (Praça da Biquinha) ----------
+// Cenário inspirado na praça histórica do Centro: fonte coberta de madeira,
+// roda d'água, bica, bancos, jardins e caminhos de pedra.
 const plazaBlocks = [
-  // Caminhos de pedra cruzando o jardim central.
-  ['paving', 0, 0, 5.2, 42, .12, -.12],
-  ['paving', 0, 0, 42, 5.2, .12, -.12],
-  ['paving', -12, 0, 3.2, 30, .12, -.12],
-  ['paving', 12, 0, 3.2, 30, .12, -.12],
+  // Caminhos principais e calçamento irregular da praça.
+  ['paving', 0, 0, 6, 42, .14, -.12],
+  ['paving', 0, 0, 42, 6, .14, -.12],
+  ['paving', -12, 0, 3.2, 30, .14, -.12],
+  ['paving', 12, 0, 3.2, 30, .14, -.12],
+  ['paving', 0, -12, 26, 2.8, .14, -.12],
+  ['paving', 0, 12, 26, 2.8, .14, -.12],
 
-  // Canteiros floridos nos quatro quadrantes.
-  ['flowerbed', -7, -8, 6.2, 5.2, .42, 0],
-  ['flowerbed', 7, -8, 6.2, 5.2, .42, 0],
-  ['flowerbed', -7, 8, 6.2, 5.2, .42, 0],
-  ['flowerbed', 7, 8, 6.2, 5.2, .42, 0],
-  ['grass', -7, -8, 5.5, 4.5, .08, .02],
-  ['grass', 7, -8, 5.5, 4.5, .08, .02],
-  ['grass', -7, 8, 5.5, 4.5, .08, .02],
-  ['grass', 7, 8, 5.5, 4.5, .08, .02],
+  // Jardins e canteiros nas laterais, deixando rotas abertas para combate.
+  ['flowerbed', -7, -8, 6.5, 5.5, .38, 0],
+  ['flowerbed', 7, -8, 6.5, 5.5, .38, 0],
+  ['flowerbed', -7, 8, 6.5, 5.5, .38, 0],
+  ['flowerbed', 7, 8, 6.5, 5.5, .38, 0],
+  ['grass', -7, -8, 5.8, 4.8, .08, .03],
+  ['grass', 7, -8, 5.8, 4.8, .08, .03],
+  ['grass', -7, 8, 5.8, 4.8, .08, .03],
+  ['grass', 7, 8, 5.8, 4.8, .08, .03],
 
-  // Fonte/lago central com borda baixa e água.
-  ['stone', 0, -1.35, 4.8, .35, .55],
-  ['stone', 0, 1.35, 4.8, .35, .55],
-  ['stone', -2.25, 0, .35, 2.4, .55],
-  ['stone', 2.25, 0, .35, 2.4, .55],
-  ['water', 0, 0, 4.1, 2.2, .08, .48],
-  ['stone', 0, 0, .35, .35, .75, .55],
+  // Fonte histórica central: tanque de alvenaria avermelhada e água.
+  ['stone', 0, -1.75, 5.8, .42, .72],
+  ['stone', 0, 1.75, 5.8, .42, .72],
+  ['stone', -2.7, 0, .42, 3.1, .72],
+  ['stone', 2.7, 0, .42, 3.1, .72],
+  ['water', 0, 0, 5.2, 2.8, .10, .58],
+  // Estrutura de madeira que cobre a bica.
+  ['wood', 0, 0, 3.8, .22, 2.5, .72],
+  ['wood', -1.7, 0, .22, 2.8, 2.5, .72],
+  ['wood', 1.7, 0, .22, 2.8, 2.5, .72],
+  ['wood', 0, -1.25, 3.8, .22, .22, 3.05],
+  ['wood', 0, 1.25, 3.8, .22, .22, 3.05],
+  ['roof', 0, 0, 4.8, 3.8, .35, 3.15],
+  // Bica frontal e roda d'água estilizada com eixo e raios.
+  ['iron', 0, 1.55, .18, .18, 1.15, .95],
+  ['wood', 2.15, 0, .18, .18, 1.9, 1.0],
+  ['wood', 2.15, 0, 1.55, .14, .14, 1.9],
+  ['wood', 2.15, 0, .14, .14, 1.55, 1.9],
+  ['wood', 2.15, 0, 1.1, .14, .14, 1.9],
+  ['wood', 2.15, 0, .14, .14, 1.1, 1.9],
 
-  // Igreja luterana: nave maior, telhado de duas águas e fachada frontal detalhada.
-  ['plaster', -5, -18, 12, .8, 5.6],
-  ['plaster', -10.6, -14.5, .8, 7, 5.6],
-  ['plaster', .6, -14.5, .8, 7, 5.6],
-  ['plaster', -5, -11, 12, .8, 5.6],
-  ['gableRoof', -5, -14.5, 13.2, 8.1, 2.3, 5.55],
+  // Bancos de praça, floreiras e pequenos canteiros periféricos.
+  ['wood', -16, 8, 2.4, .65, .58],
+  ['wood', 16, -8, 2.4, .65, .58],
+  ['wood', -16, -9, 2.4, .65, .58],
+  ['wood', 16, 9, 2.4, .65, .58],
+  ['flowerbed', -17, 0, 3.2, 4.2, .42],
+  ['flowerbed', 17, 0, 3.2, 4.2, .42],
+  ['iron', -18, 0, .2, .2, 3.4],
+  ['iron', 18, 0, .2, .2, 3.4],
+  ['iron', 0, 18, .2, .2, 3.4],
 
-  // Torre frontal com base saliente, campanário aberto e cobertura.
-  ['plaster', -5, -18.6, 3.8, 3.8, 8.8],
-  ['trim', -5, -18.6, 4.15, 4.15, .28, 8.4],
-  ['plaster', -5, -18.6, 3.2, 3.2, 1.4, 8.9],
-  ['roof', -5, -18.6, 4.4, 4.4, 1.1, 10.2],
-  ['iron', -5, -18.6, .18, .18, 1.35, 11.25],
-  ['iron', -5, -18.6, .95, .12, .12, 11.8],
-  ['iron', -5, -18.6, .12, .95, .12, 11.8],
-
-  // Porta principal em arco visual simplificado, com moldura e degraus.
-  ['door', -5, -10.48, 1.65, .12, 3.15, .15],
-  ['trim', -5, -10.56, 2.05, .18, 3.5, .05],
-  ['plaster', -5, -10.68, 1.45, .1, .16, 3.48],
-  ['stone', -5, -10.2, 5.5, 1.5, .25],
-  ['stone', -5, -9.3, 4.2, 1.1, .2, .25],
-
-  // Janelas altas e estreitas nas laterais da nave.
-  ['windowGlass', -8.8, -10.48, 1.05, .12, 2.2, 1.7],
-  ['windowGlass', -1.2, -10.48, 1.05, .12, 2.2, 1.7],
-  ['trim', -8.8, -10.56, 1.3, .16, 2.45, 1.58],
-  ['trim', -1.2, -10.56, 1.3, .16, 2.45, 1.58],
-  ['windowGlass', -10.48, -14.5, .12, 1.15, 2.25, 1.7],
-  ['windowGlass', .48, -14.5, .12, 1.15, 2.25, 1.7],
-  ['windowGlass', -7.8, -18.48, 1.15, .12, 2.1, 1.7],
-  ['windowGlass', -2.2, -18.48, 1.15, .12, 2.1, 1.7],
-  // Faixa decorativa sob o telhado e contrafortes laterais.
-  ['trim', -5, -10.55, 11.8, .14, .22, 5.0],
-  ['trim', -10.52, -14.5, .14, 6.8, .22, 5.0],
-  ['trim', .52, -14.5, .14, 6.8, .22, 5.0],
-  ['plaster', -10.15, -14.5, .42, .55, 4.2, .05],
-  ['plaster', .15, -14.5, .42, .55, 4.2, .05],
-
-  // Termômetro alto, monumento e relógio de sol.
-  ['iron', -15.5, -2, .45, .45, 5.2],
-  ['plaster', -15.5, -2, .62, .62, .25, 5.2],
-  ['stone', 15, 3, 1.5, 1.5, 1.1],
-  ['plaster', 15, 3, .5, .5, 1.8, 1.1],
-  ['stone', 15, 10, 2.2, 2.2, .28],
-  ['iron', 15, 10, .12, .12, 1.2, .28],
-
-  // Bancos, postes e pequenos elementos de praça.
-  ['wood', -16, 9, 2.2, .55, .55],
-  ['wood', 16, -8, 2.2, .55, .55],
-  ['wood', -16, -9, 2.2, .55, .55],
-  ['wood', 16, 9, 2.2, .55, .55],
-  ['iron', -18, 0, .22, .22, 3.2],
-  ['iron', 18, 0, .22, .22, 3.2],
-  ['iron', 0, 18, .22, .22, 3.2],
-
-  // Limites baixos e fachadas discretas ao redor da pracinha.
-  ['plaster', -21, 0, .6, 42, 2.4],
-  ['plaster', 21, 0, .6, 42, 2.4],
-  ['plaster', 0, 21, 42, .6, 2.4],
-  ['plaster', -15, -21, 12, .6, 2.4],
-  ['plaster', 9, -21, 18, .6, 2.4]
+  // Construções baixas e muros do entorno, com entradas largas.
+  ['plaster', -21, 0, .6, 42, 2.5],
+  ['plaster', 21, 0, .6, 42, 2.5],
+  ['plaster', 0, 21, 42, .6, 2.5],
+  ['plaster', -15, -21, 12, .6, 2.5],
+  ['plaster', 9, -21, 18, .6, 2.5],
+  // Coberturas baixas para criar rotas alternativas e proteção.
+  ['stone', -14, -14, 4.5, 1.0, 1.2],
+  ['stone', 14, 14, 4.5, 1.0, 1.2],
+  ['wood', -14, 14, 2.4, .65, .9],
+  ['wood', 14, -14, 2.4, .65, .9]
 ];
 const PLAZA_SPAWNS = [
   [-18, -15], [18, -15], [-18, 15], [18, 15],
@@ -281,7 +256,7 @@ export const MAPS = {
   vila: { name: 'Vila do Deserto', blocks: VILLAGE_BLOCKS, spawns: SPAWNS, sky: 0xd8c29a, ground: '#c4a46c' },
   distrito: { name: 'Distrito Industrial', blocks: INDUSTRIAL_BLOCKS, spawns: INDUSTRIAL_SPAWNS, sky: 0x9aa6aa, ground: '#62645f' },
 
-  pracinha: { name: 'Praça de Domingos Martins', blocks: plazaBlocks, walls: [], spawns: PLAZA_SPAWNS, sky: 0x9fb4c0, ground: '#66845a' },
+  pracinha: { name: 'Praça da Biquinha', blocks: plazaBlocks, walls: [], spawns: PLAZA_SPAWNS, sky: 0x9fb4c0, ground: '#66845a' },
   oasis: { name: 'Oásis do Canyon', blocks: OASIS_BLOCKS, walls: [], spawns: OASIS_SPAWNS, sky: 0xd9b982, ground: '#b99562' }
 };
 export const DEFAULT_MAP = 'arena';
