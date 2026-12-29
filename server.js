@@ -5,8 +5,8 @@ import { randomUUID } from 'crypto';
 import path from 'path';
 import { readFile, writeFile } from 'fs/promises';
 import { fileURLToPath } from 'url';
-import { DEFAULT_MAP, MAPS, MAP_LAYOUT_SCALE } from './src/mapdata.js';
-import { EYE, nearestFree, setWorldMap, traceShot } from './server/world.js';
+import { DEFAULT_MAP, MAPS, MAP_BOUNDS, MAP_LAYOUT_SCALE } from './src/mapdata.js';
+import { EYE, lineOfSight, nearestFree, setWorldMap, traceShot } from './server/world.js';
 import { BOT_NAMES, DIFFICULTIES, createBotState, onBotDamaged, onShotHeard, resetBotState, updateBot } from './server/bots.js';
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
@@ -44,7 +44,7 @@ app.put('/api/maps/:map/edit', async (req,res)=>{
   res.json({ok:true,map:key,count:clean.length});
 });
 const server=createServer(app);
-const wss=new WebSocketServer({server});
+const wss=new WebSocketServer({server,maxPayload:4096});
 const players=new Map();
 const PORT=Number(process.env.PORT||3001);
 const WEAPONS={
@@ -93,7 +93,7 @@ function spawnPoint(self){
     .sort((a,b)=>b.safety-a.safety);
   const pool=foes.length?ranked.slice(0,3):ranked;
   const {x,y,z}=pool[Math.floor(Math.random()*pool.length)];
-  return{x,y,z};
+  return{...nearestFree(x,z),y};
 }
 
 app.use(express.static(path.join(__dirname,'dist')));
@@ -139,7 +139,7 @@ function respawn(p){
   clearTimeout(p.respawnTimer);cancelReload(p);
   for(const key of p.ownedWeapons)p.weaponAmmo[key]={ammo:WEAPONS[key].magazine,reserve:WEAPONS[key].reserve};
   Object.assign(p,spawnPoint(p),{health:100,dead:false,crouching:false});
-  if(p.bot){Object.assign(p,nearestFree(p.x,p.z));p.yaw=Math.atan2(p.x,p.z);resetBotState(p);botShop(p);}
+  if(p.bot){p.yaw=Math.atan2(p.x,p.z);resetBotState(p);botShop(p);}
   send(p.ws,{type:'respawn',x:p.x,z:p.z});sendEconomy(p);
 }
 function resetPlayer(p){
@@ -305,8 +305,10 @@ setInterval(()=>{
 
 wss.on('connection',ws=>{
   const id=randomUUID();
-  ws.on('message',raw=>{
+  ws.on('error',()=>{}); // sem isso, um quadro inválido ou grande demais encerra o processo
+  const handle=raw=>{
     let msg;try{msg=JSON.parse(raw.toString());}catch{return;}
+    if(!msg||typeof msg!=='object')return;
     if(msg.type==='join'){
       if(players.has(id))return;
       const name=String(msg.name||'Player').slice(0,16).replace(/[<>]/g,'');
@@ -331,8 +333,9 @@ wss.on('connection',ws=>{
     if(msg.type==='move'){
       const p=players.get(id);if(!p||p.dead||round.over)return;
       // Basic server-side bounds validation. Production games need stronger anti-cheat.
-      p.x=Math.max(-21,Math.min(21,Number(msg.x)||0));
-      p.z=Math.max(-21,Math.min(21,Number(msg.z)||0));
+      const bound=MAP_BOUNDS[game.map]??21;
+      p.x=Math.max(-bound,Math.min(bound,Number(msg.x)||0));
+      p.z=Math.max(-bound,Math.min(bound,Number(msg.z)||0));
       p.y=Math.max(0,Math.min(mataPomboMode()?9:5,Number(msg.y)||0));
       p.yaw=Number(msg.yaw)||0;
       p.crouching=msg.crouching===true;
@@ -357,6 +360,8 @@ wss.on('connection',ws=>{
         const dx=other.x-p.x,dz=other.z-p.z,dist=Math.hypot(dx,dz);
         if(dist>best||dist<0.01)continue;
         if((dx*fx+dz*fz)/dist<0.55)continue;
+        const eyeY=p.y+(p.crouching?1.05:EYE),chestY=other.y+(other.crouching?.7:1.2);
+        if(!lineOfSight([p.x,eyeY,p.z],[other.x,chestY,other.z]))continue; // parede no caminho
         best=dist;target=other;
       }
       if(target){
@@ -380,6 +385,9 @@ wss.on('connection',ws=>{
       if(shooter.reloadTimer||now-shooter.lastShot<weapon.fireDelay*0.6||state.ammo<=0){sendEconomy(shooter);return;}
       fireWeapon(shooter,dir.map(v=>v/length));
     }
+  };
+  ws.on('message',raw=>{
+    try{handle(raw);}catch(error){console.error('Mensagem inválida ignorada:',error.message);}
   });
   ws.on('close',()=>{
     const p=players.get(id);if(!p)return;

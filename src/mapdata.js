@@ -174,7 +174,7 @@ const INDUSTRIAL_SPAWNS = [
 ];
 
 const OASIS_SPAWNS = [
-  [-19, -18], [-19, -13], [-19, -8], [-19, 8], [-19, 13], [-19, 18],
+  [-19, -18], [-19, -13], [-19, -6], [-19, 8], [-19, 13], [-19, 18],
   [19, -18], [19, -13], [19, -8], [19, 8], [19, 13], [19, 18],
   [-16, 0], [16, 0]
 ];
@@ -282,5 +282,5 @@ export const MAPS = {
   oasis: { name: 'Oásis do Canyon', blocks: OASIS_BLOCKS, walls: [], spawns: OASIS_SPAWNS, sky: 0xd9b982, ground: '#b99562' }
 };
 export const MAP_LAYOUT_SCALE = { pracinha: 1.35 };
-export const MAP_BOUNDS = { distrito_xl: 65 };
+export const MAP_BOUNDS = { distrito_xl: 65, pracinha: 30 };
 export const DEFAULT_MAP = 'arena';

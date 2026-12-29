@@ -460,7 +460,9 @@ function removeRemote(id) {
   }
 }
 
+let shownWeapon = null;
 function attachWeaponModel(type) {
+  shownWeapon = type;
   const model = createWeaponModel(type);
   weapon.clear();
   weapon.add(model);
@@ -470,7 +472,9 @@ function attachWeaponModel(type) {
 }
 
 function equipVisualWeapon(type) {
-  if (weapon.children[0] === createWeaponModel(type)) return;
+  // Compara com a arma que vai ficar na mão: mensagens repetidas não reiniciam a animação
+  const incoming = weaponSwap && !weaponSwap.switched ? weaponSwap.nextType : shownWeapon;
+  if (type === incoming) return;
   triggerHeld = false;
   aimHeld = false;
   reloading = null;
@@ -526,7 +530,14 @@ function closePause() {
   renderer.domElement.requestPointerLock?.();
 }
 
+let leaving = false;
+// Ctrl+W (agachar andando) fecha a aba: pede confirmação durante a partida
+addEventListener('beforeunload', (event) => {
+  if (joined && !leaving) event.preventDefault();
+});
+
 function leaveMatch() {
+  leaving = true;
   // Recarregar derruba a conexão (o servidor tira você da partida) e volta à tela inicial.
   // As configurações ficam salvas no navegador.
   try {
@@ -681,7 +692,7 @@ function updateTeamScore(teamKills, limit) {
 
 function connect() {
   const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
-  socket = new WebSocket(`${protocol}://${location.host}`);
+  socket = new WebSocket(`${protocol}://${location.host}/ws`);
   socket.onopen = () => {
     document.querySelector('#status').textContent = 'ONLINE';
     socket.send(JSON.stringify({
@@ -695,6 +706,14 @@ function connect() {
   };
   socket.onclose = () => {
     document.querySelector('#status').textContent = 'OFFLINE';
+    if (leaving) return;
+    leaving = true;
+    roundOver = true; // congela o jogo
+    closeShop();
+    releaseInput();
+    document.exitPointerLock?.();
+    showScreen('CONEXÃO PERDIDA', 'O servidor não respondeu.', 'Voltando ao menu em', 5000);
+    setTimeout(() => location.reload(), 5000);
   };
   socket.onmessage = (event) => {
     const msg = JSON.parse(event.data);
@@ -880,7 +899,7 @@ document.addEventListener('keydown', (event) => {
     openPause();
     return;
   }
-  if (event.code === 'ControlLeft' || event.code === 'ControlRight') {
+  if (['ControlLeft', 'ControlRight', 'KeyC'].includes(event.code)) {
     event.preventDefault();
     crouching = true;
   }
@@ -898,7 +917,7 @@ document.addEventListener('keydown', (event) => {
 });
 document.addEventListener('keyup', (event) => {
   keys[event.code] = false;
-  if (event.code === 'ControlLeft' || event.code === 'ControlRight') crouching = false;
+  if (['ControlLeft', 'ControlRight', 'KeyC'].includes(event.code)) crouching = false;
   if (event.code === 'Tab' && !roundOver) setScoreboard(false);
 });
 
@@ -1201,7 +1220,16 @@ const STEP = .15; // desnível que se vence sem pular
 const EYE = 1.7;
 
 function overlap(solid, position) {
-  const { width, depth, height } = solid.geometry.parameters;
+  const geometry = solid.geometry;
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox;
+  const w = (max.x - min.x) * solid.scale.x;
+  const d = (max.z - min.z) * solid.scale.z;
+  const height = (max.y - min.y) * solid.scale.y;
+  const cos = Math.abs(Math.cos(solid.rotation.y));
+  const sin = Math.abs(Math.sin(solid.rotation.y));
+  const width = cos * w + sin * d;
+  const depth = sin * w + cos * d;
   const dx = position.x - solid.position.x;
   const dz = position.z - solid.position.z;
   const x = width / 2 + RADIUS - Math.abs(dx);

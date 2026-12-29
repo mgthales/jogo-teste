@@ -19,7 +19,7 @@ Protótipo inicial de FPS 3D low-poly com Three.js e servidor multiplayer via We
    ```
 5. Abra `http://localhost:5173` em duas abas ou em dois computadores na mesma rede.
 
-O cliente usa WebSocket em `ws://<host>:3001`. Para jogar pela internet, hospede o servidor em uma máquina pública e configure HTTPS/WSS e firewall para a porta do servidor.
+Em desenvolvimento, o Vite repassa `/ws` e `/api` para o servidor na porta 3001. Em produção (`npm run build && npm start`), tudo é servido pela porta 3001. Para jogar pela internet, hospede o servidor em uma máquina pública e configure HTTPS/WSS e firewall para a porta do servidor.
 
 ## Controles
 - WASD: movimentação
@@ -32,6 +32,8 @@ O cliente usa WebSocket em `ws://<host>:3001`. Para jogar pela internet, hospede
 - 1: fuzil (AK-47 ou M4A1) · 2: pistola · 3: faca (ataque corpo a corpo)
 - R: recarregar
 - Espaço: pular
+- C ou Ctrl: agachar
+- 4: Desert Eagle
 - ESC: menu de pausa (continuar, configurações ou sair da partida)
 
 ## Regras da partida
@@ -42,7 +44,7 @@ O cliente usa WebSocket em `ws://<host>:3001`. Para jogar pela internet, hospede
 
 ## Modos
 - **Todos contra todos**: round de 5 minutos ou até alguém fazer 10 abates.
-- **Equipes (Azul × Laranja)**: vence o time que chegar a 25 abates (`TEAM_KILL_LIMIT`). Cada time nasce do seu lado do mapa, não há fogo amigo (a bala atravessa aliados) e o nome dos aliados aparece sobre a cabeça. Quem entra vai para o time com menos jogadores, e os bots se redistribuem para equilibrar.
+- **Equipes (Azul × Laranja)**: vence o time que chegar a 50 abates (`TEAM_KILL_LIMIT`). Cada time nasce do seu lado do mapa, não há fogo amigo (a bala atravessa aliados) e o nome dos aliados aparece sobre a cabeça. Quem entra vai para o time com menos jogadores, e os bots se redistribuem para equilibrar.
 
 O modo é escolhido na tela inicial. Quem entra com outro modo troca o modo da partida para todo mundo e começa um round novo.
 
