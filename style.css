@@ -23,7 +23,7 @@ canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;z-index:2}.
 .shop-header h2{margin:6px 0 0;font-size:30px;letter-spacing:2px}
 .shop-balance{font-size:24px;font-weight:bold;color:#e7bd65}
 .shop-help{color:#aeb8be;font-size:13px;margin:12px 0 20px}
-.weapon-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.weapon-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .weapon-card{background:#0d1419;border:1px solid #3c4951;padding:14px;min-width:0}
 .weapon-art{height:100px;display:grid;place-items:center;background:linear-gradient(135deg,#293943,#11191e);color:#d7b36a;font-weight:900;letter-spacing:2px;font-size:18px;text-shadow:0 2px 8px #000}
 .knife-art{color:#d9e0e4}.deagle-art{color:#c6cbd0}.ak-art{color:#b6a07c}.m4-art{color:#91b1bd}
@@ -83,3 +83,11 @@ canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;z-index:2}.
 .editor-footer{display:grid;gap:7px;margin-top:14px}.editor-footer .editor-save{background:#c89436;border-color:#c89436;color:#17130c}.editor-footer small{color:#b5c0c5;font-size:10px;line-height:1.4}
 .editor-badge{position:absolute;right:18px;top:18px;padding:9px 13px;background:#c89436;color:#17130c;font-size:11px;font-weight:bold;letter-spacing:1px;pointer-events:none}
 body.map-editing{cursor:crosshair}body.map-editing #hud,body.map-editing #overlay,body.map-editing #pause,body.map-editing #settings,body.map-editing #shop{display:none!important}
+
+/* Minimapa, sequência de abates e granadas */
+#minimap{position:absolute;left:16px;top:56px;width:180px;height:180px;border-radius:50%;border:2px solid rgba(255,255,255,.18);background:rgba(10,13,16,.6)}
+#minimap.hidden{display:none}
+#streak{position:absolute;left:50%;top:22%;transform:translateX(-50%);white-space:nowrap;font-weight:bold;letter-spacing:4px;font-size:22px;color:#e4b34d;text-shadow:0 2px 8px #000;opacity:0}
+#streak.show{animation:fade 2.4s ease-out}
+.grenade-art{color:#a9c27a}
+@media(max-width:650px),(max-height:500px){#minimap{width:120px;height:120px}}

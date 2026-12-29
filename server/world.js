@@ -249,3 +249,29 @@ export function findPath(ax, az, bx, bz) {
   if (!path.length) path.push(goal);
   return path;
 }
+
+// ---------- Granadas ----------
+export const GRENADE_RADIUS = .12;
+const insideBox = (x, y, z) => BOXES.some(({ min, max }) =>
+  x > min[0] - GRENADE_RADIUS && x < max[0] + GRENADE_RADIUS &&
+  y > min[1] - GRENADE_RADIUS && y < max[1] + GRENADE_RADIUS &&
+  z > min[2] - GRENADE_RADIUS && z < max[2] + GRENADE_RADIUS);
+
+// Avança a granada em passos curtos, quicando no chão, nas paredes e nos limites do mapa.
+export function stepGrenade(g, dt) {
+  const speed = Math.hypot(...g.v);
+  const steps = Math.max(1, Math.ceil(speed * dt / .15));
+  const h = dt / steps;
+  for (let s = 0; s < steps; s++) {
+    g.v[1] -= 14 * h;
+    for (let axis = 0; axis < 3; axis++) {
+      const next = [...g.p];
+      next[axis] += g.v[axis] * h;
+      const outside = axis === 1 ? next[1] < GRENADE_RADIUS : Math.abs(next[axis]) > HALF;
+      if (outside || insideBox(...next)) {
+        g.v[axis] *= -.45;
+        if (axis === 1) { g.v[0] *= .8; g.v[2] *= .8; }
+      } else g.p[axis] = next[axis];
+    }
+  }
+}

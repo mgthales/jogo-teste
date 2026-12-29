@@ -18,8 +18,10 @@
         <g class="mil"><circle cx="-30" cy="0" r="1"/><circle cx="-50" cy="0" r="1"/><circle cx="-70" cy="0" r="1"/><circle cx="30" cy="0" r="1"/><circle cx="50" cy="0" r="1"/><circle cx="70" cy="0" r="1"/><circle cx="0" cy="30" r="1"/><circle cx="0" cy="50" r="1"/><circle cx="0" cy="70" r="1"/><circle cx="0" cy="-30" r="1"/><circle cx="0" cy="-50" r="1"/><circle cx="0" cy="-70" r="1"/></g>
       </svg>
     </div>
-    <div class="bottom-left"><div id="health">100 HP</div><div id="weapon-name">PISTOLA</div><div id="ammo">12 / 48</div></div>
+    <div class="bottom-left"><div id="health">100 HP</div><div id="grenades">G · 0</div><div id="weapon-name">PISTOLA</div><div id="ammo">12 / 48</div></div>
     <div id="teamscore"><span class="team-a" id="score-a">0</span><small id="score-limit">META 25</small><span class="team-b" id="score-b">0</span></div>
+    <canvas id="minimap" width="360" height="360"></canvas>
+    <div id="streak"></div>
     <div id="feed"></div>
     <div id="damage"></div>
     <div id="headshot">TIRO NA CABEÇA</div>
@@ -41,7 +43,7 @@
       </div>
       <button id="play">ENTRAR NA PARTIDA</button>
       <button id="open-settings" class="secondary">CONFIGURAÇÕES</button>
-      <small>WASD mover · C/Ctrl agachar · Clique atacar/disparar · Botão direito mirar · 1 fuzil · 2 pistola · 3 faca · B loja · TAB placar · ESC menu</small>
+      <small>WASD mover · C/Ctrl agachar · Clique atacar/disparar · Botão direito mirar · 1 fuzil · 2 pistola · 3 faca · G granada · M mapa · B loja · TAB placar · ESC menu</small>
       <small class="muted">O servidor precisa estar rodando para outros jogadores entrarem.</small>
     </div>
   </section>
@@ -93,6 +95,7 @@
       <div class="shop-header"><div><span class="eyebrow">ARSENAL</span><h2>LOJA DE ARMAS</h2></div><div class="shop-balance" id="shop-balance">$800</div></div>
       <p class="shop-help">Compre armas com seu dinheiro. Pressione B ou ESC para fechar.</p>
       <div class="weapon-grid">
+        <article class="weapon-card"><div class="weapon-art grenade-art">GRENADE</div><h3>Granada</h3><p>Máx. 2 · Dano 110 · G lança</p><strong>$300</strong><button data-buy="grenade">COMPRAR</button></article>
         <article class="weapon-card"><div class="weapon-art knife-art">KNIFE</div><h3>Faca</h3><p>Corpo a corpo · Dano 55</p><strong>SEMPRE DISPONÍVEL</strong><button data-buy="knife">EQUIPAR</button></article>
         <article class="weapon-card"><div class="weapon-art pistol-art">PISTOL</div><h3>Pistola</h3><p>12 / 48 · Dano 34</p><strong>GRÁTIS</strong><button data-buy="pistol">EQUIPAR</button></article>
         <article class="weapon-card"><div class="weapon-art deagle-art">DEAGLE</div><h3>Desert Eagle</h3><p>7 / 35 · Dano 60</p><strong>$700</strong><button data-buy="deagle">COMPRAR</button></article>

@@ -6,7 +6,7 @@ import path from 'path';
 import { readFile, writeFile } from 'fs/promises';
 import { fileURLToPath } from 'url';
 import { DEFAULT_MAP, MAPS, MAP_BOUNDS, MAP_LAYOUT_SCALE } from './src/mapdata.js';
-import { EYE, lineOfSight, nearestFree, setWorldMap, traceShot } from './server/world.js';
+import { EYE, lineOfSight, nearestFree, setWorldMap, traceShot, stepGrenade } from './server/world.js';
 import { BOT_NAMES, DIFFICULTIES, createBotState, onBotDamaged, onShotHeard, resetBotState, updateBot } from './server/bots.js';
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
@@ -56,6 +56,10 @@ const WEAPONS={
   m4a1:{price:3100,damage:28,magazine:30,reserve:90,fireDelay:85,reloadTime:2100}
 };
 const HEADSHOT_MULTIPLIER=2.5;
+const GRENADE={price:300,max:2,fuse:2200,speed:17,lift:3,radius:7,damage:110,delay:900};
+const STREAKS={3:'EM SEQUÊNCIA',5:'IMPARÁVEL',7:'DOMINANDO',10:'LENDÁRIO'};
+const STREAK_BONUS=200;
+let grenades=[];
 const RESPAWN_MS=3000;
 const KILL_LIMIT=Number(process.env.KILL_LIMIT||10);
 const TEAM_KILL_LIMIT=Number(process.env.TEAM_KILL_LIMIT||50);
@@ -99,7 +103,7 @@ function spawnPoint(self){
 app.use(express.static(path.join(__dirname,'dist')));
 app.get('/health',(req,res)=>res.json({ok:true,players:humans().length,bots:botList().length}));
 const send=(ws,data)=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(data));};
-function sendEconomy(p){const state=p.weaponAmmo[p.currentWeapon]||{ammo:0,reserve:0};send(p.ws,{type:'economy',money:p.money,currentWeapon:p.currentWeapon,ammo:state.ammo,reserve:state.reserve,ownedWeapons:[...p.ownedWeapons]});}
+function sendEconomy(p){const state=p.weaponAmmo[p.currentWeapon]||{ammo:0,reserve:0};send(p.ws,{type:'economy',money:p.money,currentWeapon:p.currentWeapon,ammo:state.ammo,reserve:state.reserve,ownedWeapons:[...p.ownedWeapons],grenades:p.grenades});}
 function broadcast(data,except=null){for(const p of players.values())if(p.ws&&p.ws!==except)send(p.ws,data);}
 const feed=(text,except)=>broadcast({type:'feed',text},except);
 
@@ -116,6 +120,11 @@ function startReload(p){
 function buyWeapon(p,key){
   if(mataPomboMode())return'Neste modo, use apenas a SSG 08 e a faca.';
   if(key==='scout')return'A SSG 08 só está disponível no modo Mata-Pombo.';
+  if(key==='grenade'){
+    if(p.grenades>=GRENADE.max)return'Você já leva o máximo de granadas.';
+    if(p.money<GRENADE.price)return'Dinheiro insuficiente.';
+    p.money-=GRENADE.price;p.grenades++;sendEconomy(p);return null;
+  }
   const weapon=Object.hasOwn(WEAPONS,key)?WEAPONS[key]:null;
   if(!weapon)return'Arma inválida.';
   if(p.ownedWeapons.has(key))return'Você já possui essa arma.';
@@ -144,12 +153,12 @@ function respawn(p){
 }
 function resetPlayer(p){
   const loadout=mataPomboMode()?['knife','scout']:['knife','pistol'];
-  Object.assign(p,{kills:0,deaths:0,money:800,currentWeapon:mataPomboMode()?'scout':'pistol',ownedWeapons:new Set(loadout),weaponAmmo:{}});
+  Object.assign(p,{kills:0,deaths:0,money:800,currentWeapon:mataPomboMode()?'scout':'pistol',grenades:0,streak:0,ownedWeapons:new Set(loadout),weaponAmmo:{}});
   respawn(p);
 }
 function makePlayer(id,name,ws,bot=false){
   const p={id,name,team:null,x:0,y:0,z:0,yaw:0,health:100,ws,bot:bot?createBotState():null,rtt:0,history:[],
-    money:800,currentWeapon:'pistol',ownedWeapons:new Set(['knife','pistol']),weaponAmmo:{},lastShot:0,kills:0,deaths:0,dead:false,crouching:false,reloadTimer:null,respawnTimer:null};
+    money:800,currentWeapon:'pistol',ownedWeapons:new Set(['knife','pistol']),weaponAmmo:{},lastShot:0,lastThrow:0,grenades:0,streak:0,kills:0,deaths:0,dead:false,crouching:false,reloadTimer:null,respawnTimer:null};
   return p;
 }
 const scores=()=>[...players.values()].map(({id,name,kills,deaths,team})=>({id,name,kills,deaths,team}));
@@ -164,6 +173,7 @@ function endRound(){
     const tie=!first||first.kills===0||(second&&second.kills===first.kills&&second.deaths===first.deaths);
     winner=tie?null:first.name;
   }
+  grenades=[];
   round.over={type:'roundEnd',round:round.number,winner,nextAt:Date.now()+INTERMISSION_MS};
   for(const p of players.values()){clearTimeout(p.respawnTimer);cancelReload(p);}
   broadcast({...round.over,nextIn:INTERMISSION_MS});
@@ -171,17 +181,25 @@ function endRound(){
 }
 function startRound(){
   clearTimeout(round.timer);round.timer=null;
+  grenades=[];
   round.number++;round.over=null;round.endsAt=Date.now()+ROUND_MS;game.teamKills={A:0,B:0};
   broadcast({type:'roundStart',round:round.number});
   for(const p of players.values())resetPlayer(p);
 }
-function kill(shooter,target,headshot){
-  target.dead=true;target.health=0;target.deaths++;shooter.kills++;shooter.money+=headshot?600:300;
-  cancelReload(target);sendEconomy(shooter);
-  send(target.ws,{type:'death',killer:shooter.name,weapon:shooter.currentWeapon,headshot,respawnIn:RESPAWN_MS});
+function kill(shooter,target,headshot,weaponUsed=shooter.currentWeapon){
+  const suicide=shooter===target,ended=target.streak;
+  target.dead=true;target.health=0;target.deaths++;target.streak=0;target.grenades=0;
+  if(!suicide){shooter.kills++;if(!shooter.dead)shooter.streak++;shooter.money+=headshot?600:300;}
+  const title=!suicide&&!shooter.dead&&STREAKS[shooter.streak];
+  if(title)shooter.money+=STREAK_BONUS;
+  cancelReload(target);sendEconomy(shooter);sendEconomy(target);
+  send(target.ws,{type:'death',killer:shooter.name,weapon:weaponUsed,headshot,respawnIn:RESPAWN_MS});
   broadcast({type:'feed',text:`${shooter.name} eliminou ${target.name}${headshot?' na cabeça':''}.`,
-    kill:{killer:shooter.name,killerId:shooter.id,killerTeam:shooter.team,victim:target.name,victimId:target.id,victimTeam:target.team,weapon:shooter.currentWeapon,headshot}});
+    kill:{killer:shooter.name,killerId:shooter.id,killerTeam:shooter.team,victim:target.name,victimId:target.id,victimTeam:target.team,weapon:weaponUsed,headshot}});
+  if(title)broadcast({type:'streak',id:shooter.id,name:shooter.name,count:shooter.streak,title});
+  if(!suicide&&ended>=3)feed(`${shooter.name} acabou com a sequência de ${target.name} (${ended}).`);
   target.respawnTimer=setTimeout(()=>respawn(target),RESPAWN_MS);
+  if(suicide)return;
   if(teamMode()){if(++game.teamKills[shooter.team]>=TEAM_KILL_LIMIT)endRound();}
   else if(shooter.kills>=KILL_LIMIT)endRound();
 }
@@ -235,6 +253,43 @@ function fireWeapon(shooter,dir){
   send(shooter.ws,{type:'hitConfirm',target:target.id,killed,headshot});
   if(target.bot)onBotDamaged(target,shooter,now);
   if(killed)kill(shooter,target,headshot);
+}
+
+// ---------- Granadas ----------
+function throwGrenade(p,dir){
+  const now=Date.now();
+  if(p.grenades<=0||now-p.lastThrow<GRENADE.delay)return;
+  p.grenades--;p.lastThrow=now;sendEconomy(p);
+  const v=dir.map(n=>n*GRENADE.speed);v[1]+=GRENADE.lift;
+  grenades.push({id:randomUUID(),owner:p,p:[p.x,p.y+(p.crouching?1.05:EYE),p.z],v,explodeAt:now+GRENADE.fuse});
+}
+function explode(g){
+  const owner=g.owner,origin=[g.p[0],g.p[1]+.2,g.p[2]];
+  const r=v=>Math.round(v*1000)/1000;
+  broadcast({type:'explosion',pos:g.p.map(r)});
+  for(const target of [...players.values()]){
+    // fere inimigos e o próprio dono; aliados não
+    if(round.over||target.dead||(target!==owner&&!enemies(owner,target)))continue;
+    const chest=[target.x,target.y+(target.crouching?.7:1.2),target.z];
+    const head=[target.x,target.y+(target.crouching?1.1:1.75),target.z];
+    const dist=Math.hypot(chest[0]-g.p[0],chest[1]-g.p[1],chest[2]-g.p[2]);
+    if(dist>=GRENADE.radius||(!lineOfSight(origin,chest)&&!lineOfSight(origin,head)))continue;
+    target.health-=Math.round(GRENADE.damage*Math.min(1,1.2*(1-dist/GRENADE.radius)));
+    const killed=target.health<=0;
+    send(target.ws,{type:'hit',target:target.id,health:Math.max(0,target.health),from:{x:r(g.p[0]),z:r(g.p[2])}});
+    if(target!==owner){
+      send(owner.ws,{type:'hitConfirm',target:target.id,killed,headshot:false});
+      if(target.bot)onBotDamaged(target,owner,Date.now());
+    }
+    if(killed)kill(owner,target,false,'grenade');
+  }
+}
+function updateGrenades(now,dt){
+  for(const g of [...grenades]){
+    if(!players.has(g.owner.id)){grenades=grenades.filter(o=>o!==g);continue;}
+    stepGrenade(g,dt);
+    if(now>=g.explodeAt){grenades=grenades.filter(o=>o!==g);explode(g);}
+  }
 }
 
 // ---------- Equipes ----------
@@ -372,6 +427,12 @@ wss.on('connection',ws=>{
         if(target.health<=0)kill(p,target,false);
       }
     }
+    if(msg.type==='grenade'){
+      const p=players.get(id);if(!p||p.dead||round.over||mataPomboMode())return;
+      const dir=[Number(msg.dx),Number(msg.dy),Number(msg.dz)];const length=Math.hypot(...dir);
+      if(!Number.isFinite(length)||length<.5)return;
+      throwGrenade(p,dir.map(v=>v/length));
+    }
     if(msg.type==='reload'){
       const p=players.get(id);if(p&&!round.over)startReload(p);
     }
@@ -397,14 +458,17 @@ wss.on('connection',ws=>{
   });
 });
 
-let tick=0;
+let tick=0,lastTick=Date.now();
 setInterval(()=>{
   const now=Date.now();
+  if(!round.over)updateGrenades(now,Math.min(.1,(now-lastTick)/1000));
+  lastTick=now;
   record(now);
   if(!round.over&&humans().length&&now>=round.endsAt)endRound();
   if(tick++%40===0)broadcast({type:'ping',t:now});
   const state=[...players.values()].map(({id,name,team,x,y,z,yaw,health,kills,deaths,dead,crouching,currentWeapon,bot})=>({id,name,team,x,y,z,yaw,health,kills,deaths,dead,crouching:!!crouching,weapon:currentWeapon,bot:!!bot}));
-  broadcast({type:'state',players:state,round:round.number,timeLeft:round.over?0:Math.max(0,round.endsAt-now),killLimit:killLimit(),mode:game.mode,map:game.map,teamKills:game.teamKills});
+  broadcast({type:'state',players:state,round:round.number,timeLeft:round.over?0:Math.max(0,round.endsAt-now),killLimit:killLimit(),mode:game.mode,map:game.map,teamKills:game.teamKills,
+    grenades:grenades.map(g=>({id:g.id,x:g.p[0],y:g.p[1],z:g.p[2]}))});
 },50);
 
 server.listen(PORT,'0.0.0.0',()=>console.log(`FPS server on http://localhost:${PORT}`));

@@ -4,6 +4,8 @@ import { buildMap } from './map.js';
 import { DEFAULT_MAP, MAPS, MAP_BOUNDS } from './mapdata.js';
 import { animatePlayer, createPlayerModel, setPlayerTeam, setPlayerWeapon } from './player.js';
 import { createEffects } from './effects.js';
+import { createGrenades } from './grenades.js';
+import { createMinimap } from './minimap.js';
 import '../style.css';
 
 const scene = new THREE.Scene();
@@ -24,6 +26,8 @@ scene.add(sun);
 
 const solids = []; // paredes e blocos: barram tiros e movimento
 const effects = createEffects(scene, solids, camera);
+const grenadeView = createGrenades(scene);
+const minimap = createMinimap(document.querySelector('#minimap'), solids);
 let currentMap = null;
 let editorReady = false;
 let editorMode = false;
@@ -168,6 +172,7 @@ function loadMap(key) {
   if (key === currentMap || !Object.hasOwn(MAPS, key)) return;
   currentMap = key;
   effects.clear(); // marcas de tiro do mapa anterior
+  grenadeView.clear();
   buildMap(scene, solids, key);
   if (editorReady) restoreEditorItems();
 }
@@ -294,6 +299,8 @@ let reserve = 48;
 let money = 800;
 let currentWeapon = 'pistol';
 let ownedWeapons = ['knife', 'pistol'];
+let grenadeCount = 0;
+let lastThrow = 0;
 let shopOpen = false;
 let settingsOpen = false;
 let pauseOpen = false;
@@ -354,18 +361,11 @@ const keys = {};
 const clock = new THREE.Clock();
 let lastMoveSent = 0;
 
-// Sons de armas em MP3 CC0, carregados do SFXMint (hotlink permitido).
-// Cada disparo usa uma cópia independente para permitir tiros sobrepostos.
-const soundUrls = {
-  pistol: 'https://sfxmint.com/dl/impact-gunshot-10.mp3',
-  scout: 'https://sfxmint.com/dl/impact-gunshot-22.mp3',
-  deagle: 'https://sfxmint.com/dl/impact-gunshot-22.mp3',
-  ak47: 'https://sfxmint.com/dl/impact-gunshot-26.mp3',
-  m4a1: 'https://sfxmint.com/dl/impact-gunshot-30.mp3',
-  reload: 'https://sfxmint.com/dl/mechanical-reload-14.mp3',
-  dryFirePistol: 'https://sfxmint.com/dl/gun-dry-fire-02.mp3',
-  dryFireRifle: 'https://sfxmint.com/dl/gun-dry-fire-05.mp3'
-};
+// Sons gerados por scripts/gerar-sons.mjs e servidos pelo próprio jogo (public/sounds).
+const soundUrls = Object.fromEntries(
+  ['pistol', 'scout', 'deagle', 'ak47', 'm4a1', 'reload', 'dryFirePistol', 'dryFireRifle', 'explosion', 'throw', 'streak']
+    .map((name) => [name, `/sounds/${name}.wav`])
+);
 const soundCache = new Map();
 
 function initAudio() {
@@ -496,11 +496,19 @@ function updateEconomyHud() {
   document.querySelector('#ammo').textContent = currentWeapon === 'knife' ? 'CORPO A CORPO' : `${ammo} / ${reserve}`;
   document.querySelector('#weapon-name').textContent = weaponInfo[currentWeapon]?.name || currentWeapon.toUpperCase();
   equipVisualWeapon(currentWeapon);
+  const grenadeHud = document.querySelector('#grenades');
+  grenadeHud.style.display = gameMode === 'mata-pombo' ? 'none' : '';
+  grenadeHud.textContent = `G · ${grenadeCount}`;
 }
 
 function updateShop() {
   document.querySelectorAll('[data-buy]').forEach((button) => {
     const key = button.dataset.buy;
+    if (key === 'grenade') {
+      button.textContent = grenadeCount >= 2 ? 'NO MÁXIMO' : `COMPRAR (${grenadeCount}/2)`;
+      button.disabled = grenadeCount >= 2 || money < 300;
+      return;
+    }
     const owned = ownedWeapons.includes(key);
     const active = currentWeapon === key;
     button.textContent = active ? 'EQUIPADA' : owned ? 'EQUIPAR' : 'COMPRAR';
@@ -750,6 +758,7 @@ function connect() {
       for (const id of remotePlayers.keys()) if (!alive.has(id)) removeRemote(id);
       document.querySelector('#players').textContent = `JOGADORES: ${msg.players.length}`;
       scoreboardPlayers = msg.players;
+      grenadeView.sync(msg.grenades || []);
       const nextScoreboardSignature = `${gameMode}|${myTeam}|${msg.players.map(p => `${p.id}:${p.name}:${p.kills}:${p.deaths}:${p.team}`).sort().join('|')}`;
       const scoreboardChanged = nextScoreboardSignature !== scoreboardSignature;
       if (scoreboardChanged) scoreboardSignature = nextScoreboardSignature;
@@ -769,6 +778,7 @@ function connect() {
       ammo = msg.ammo;
       reserve = msg.reserve;
       ownedWeapons = msg.ownedWeapons || [];
+      grenadeCount = msg.grenades || 0;
       updateEconomyHud();
       updateShop();
     }
@@ -797,7 +807,7 @@ function connect() {
       health = 0;
       document.querySelector('#health').textContent = '0 HP';
       releaseInput();
-      const gun = weaponInfo[msg.weapon]?.name || msg.weapon;
+      const gun = msg.weapon === 'grenade' ? 'GRANADA' : weaponInfo[msg.weapon]?.name || msg.weapon;
       showScreen('VOCÊ MORREU', `${msg.killer} · ${gun}${msg.headshot ? ' · TIRO NA CABEÇA' : ''}`, 'Renascendo em', msg.respawnIn);
     }
     if (msg.type === 'roundEnd') {
@@ -811,6 +821,7 @@ function connect() {
     if (msg.type === 'roundStart') {
       roundOver = false;
       effects.clear();
+      grenadeView.clear();
       hideScreen();
       setScoreboard(false);
     }
@@ -821,6 +832,7 @@ function connect() {
     if (msg.type === 'ping') send({ type: 'pong', t: msg.t });
     if (msg.type === 'shot') {
       playRemoteShot(msg);
+      minimap.shot(msg);
       drawRemoteShot(msg);
     }
     if (msg.type === 'purchase') showShopMessage(msg.message, msg.ok);
@@ -830,6 +842,13 @@ function connect() {
       if (msg.headshot) showHeadshot();
     }
     if (msg.type === 'feed') addFeed(msg);
+    if (msg.type === 'explosion') {
+      const [x, y, z] = msg.pos;
+      grenadeView.explode(x, y, z);
+      const distance = Math.hypot(x - camera.position.x, z - camera.position.z);
+      playSound('explosion', { volume: Math.max(.12, 1 - distance / 60) });
+    }
+    if (msg.type === 'streak') showStreak(msg);
   };
 }
 
@@ -846,6 +865,7 @@ document.querySelectorAll('[data-buy]').forEach((button) => {
   button.addEventListener('click', () => {
     const key = button.dataset.buy;
     if (ownedWeapons.includes(key)) send({ type: 'switchWeapon', weapon: key });
+    // 'grenade' nunca entra em ownedWeapons: sempre compra
     else send({ type: 'buy', weapon: key });
   });
 });
@@ -914,6 +934,8 @@ document.addEventListener('keydown', (event) => {
     send({ type: 'switchWeapon', weapon: slots[event.code] });
   }
   if (event.code === 'KeyR') reload();
+  if (event.code === 'KeyG' && !event.repeat) throwGrenade();
+  if (event.code === 'KeyM' && !event.repeat) document.querySelector('#minimap').classList.toggle('hidden');
 });
 document.addEventListener('keyup', (event) => {
   keys[event.code] = false;
@@ -994,6 +1016,24 @@ function shoot() {
   kick = 1;
   bloom = Math.min(.05, bloom + info.spread * .45);
   flashUntil = now + 45;
+}
+
+function throwGrenade() {
+  const now = performance.now();
+  if (!canAct() || grenadeCount <= 0 || now - lastThrow < 900) return;
+  lastThrow = now;
+  const direction = camera.getWorldDirection(new THREE.Vector3());
+  send({ type: 'grenade', dx: direction.x, dy: direction.y, dz: direction.z });
+  playSound('throw', { volume: .7 });
+}
+
+function showStreak({ id, name, count, title }) {
+  const element = document.querySelector('#streak');
+  element.textContent = id === myId ? `${title} · ${count} ABATES · +$200` : `${name}: ${title} (${count})`;
+  element.classList.remove('show');
+  void element.offsetWidth;
+  element.classList.add('show');
+  if (id === myId) playSound('streak', { volume: .5 });
 }
 
 // Traçante e marca do próprio tiro, desenhados na hora (o acerto oficial vem do servidor)
@@ -1080,7 +1120,7 @@ function addFeed(msg) {
     };
     entry.append(
       name(killer, `killer ${killerTeam ? `team-${killerTeam}` : ''}`),
-      name(weaponInfo[gun]?.name || gun, 'gun'),
+      name(gun === 'grenade' ? 'GRANADA' : weaponInfo[gun]?.name || gun, 'gun'),
       ...(headshot ? [name('CABEÇA', 'hs')] : []),
       name(victim, `victim ${victimTeam ? `team-${victimTeam}` : ''}`)
     );
@@ -1326,6 +1366,8 @@ function animate() {
   updateWeapon(dt);
   effects.update(dt);
   updateDamageMarks();
+  grenadeView.update(dt);
+  if (joined) minimap.draw({ x: camera.position.x, z: camera.position.z, yaw, myId, myTeam, players: scoreboardPlayers, grenades: grenadeView.positions() });
   for (const model of remotePlayers.values()) animatePlayer(model, model.userData.target, dt);
   renderer.render(scene, camera);
 }

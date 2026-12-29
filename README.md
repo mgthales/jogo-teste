@@ -34,6 +34,8 @@ Em desenvolvimento, o Vite repassa `/ws` e `/api` para o servidor na porta 3001.
 - Espaço: pular
 - C ou Ctrl: agachar
 - 4: Desert Eagle
+- G: lançar granada
+- M: mostrar/esconder o minimapa
 - ESC: menu de pausa (continuar, configurações ou sair da partida)
 
 ## Regras da partida
@@ -41,6 +43,12 @@ Em desenvolvimento, o Vite repassa `/ws` e `/api` para o servidor na porta 3001.
 - Quem morre renasce em 3 segundos, com a munição das armas completa. A faca e a pistola ficam sempre no inventário; comprar AK-47 ou M4A1 adiciona o fuzil sem remover as outras armas.
 - Tiro na cabeça causa 2,5x o dano.
 - A recarga leva de 1,3 a 2,4 segundos, conforme a arma. Trocar de arma cancela.
+
+## Granadas, sequências e minimapa
+- Granada: $300 na loja, no máximo 2. Explode em 2,2 s, quica nas paredes, fere inimigos e você mesmo (não fere aliados) e é perdida ao morrer. Os bots não lançam granadas.
+- Sequência: 3, 5, 7 e 10 abates sem morrer são anunciados e dão $200 extras.
+- Minimapa: mostra paredes, aliados, granadas e inimigos que acabaram de atirar.
+- Sons: gerados por `node scripts/gerar-sons.mjs` em `public/sounds`; substitua os `.wav` para trocar.
 
 ## Modos
 - **Todos contra todos**: round de 5 minutos ou até alguém fazer 10 abates.
